@@ -49,7 +49,7 @@
             </div>
 
             <div class="footer-bottom">
-                <p class="mb-0">&copy; <?= date('Y') ?> <?= sanitize($site_settings['site_name']) ?>. Tous droits réservés.</p>
+                <p class="mb-0">&copy; <?= date('Y') ?> <?= sanitize(!empty($site_settings['site_name']) ? $site_settings['site_name'] : 'CACSUP Sénégal') ?>. Tous droits réservés.</p>
             </div>
         </div>
     </footer>

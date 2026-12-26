@@ -85,7 +85,7 @@ $mailSettings = [
 ];
 
 // Use an explicit APP_URL in production; never trust an arbitrary Host header.
-$configuredAppUrl = trim(app_env('APP_URL', ''));
+$configuredAppUrl = trim(app_env('APP_URL', $isProduction ? 'https://www.cacsup-senegal.org' : ''));
 if ($configuredAppUrl !== '') {
     $parsedAppUrl = filter_var($configuredAppUrl, FILTER_VALIDATE_URL) ? parse_url($configuredAppUrl) : false;
     if (!$parsedAppUrl || !in_array(strtolower($parsedAppUrl['scheme'] ?? ''), ['http', 'https'], true) ||
