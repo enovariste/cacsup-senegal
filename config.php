@@ -12,13 +12,52 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Paramètres de connexion BDD (À adapter selon votre environnement Kheweul / XAMPP / Wamp)
-define('DB_HOST', 'localhost'); // Remplacez par votre Host Supabase
-define('DB_PORT', '3306'); // Port Supabase (généralement 5432 ou 6543)
-define('DB_NAME', 'cacsucsb_cacsup_db'); // Nom de la BDD Supabase (souvent 'postgres')
-define('DB_USER', 'root'); // Utilisateur Supabase
-define('DB_PASS', ''); // Mot de passe Supabase
-define('DB_CHARSET', 'utf8');
+// Load optional local .env values without overriding variables provided by the host.
+$localEnvFile = __DIR__ . '/.env';
+if (is_readable($localEnvFile)) {
+    foreach (file($localEnvFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $envLine) {
+        $envLine = trim($envLine);
+        if ($envLine === '' || strpos($envLine, '#') === 0 ||
+            !preg_match('/^([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)$/', $envLine, $matches)) {
+            continue;
+        }
+        $envName = $matches[1];
+        if (getenv($envName) !== false) continue;
+
+        $envValue = trim($matches[2]);
+        if (strlen($envValue) >= 2 &&
+            (($envValue[0] === '"' && substr($envValue, -1) === '"') ||
+             ($envValue[0] === "'" && substr($envValue, -1) === "'"))) {
+            $envValue = substr($envValue, 1, -1);
+        }
+        putenv($envName . '=' . $envValue);
+        $_ENV[$envName] = $envValue;
+    }
+}
+
+// Production secrets should be set in the hosting provider's environment variables.
+function app_env($name, $default = '') {
+    $value = getenv($name);
+    return $value === false ? $default : $value;
+}
+
+define('DB_HOST', app_env('DB_HOST', 'localhost'));
+define('DB_PORT', app_env('DB_PORT', '3306'));
+define('DB_NAME', app_env('DB_NAME', 'cacsucsb_cacsup_db'));
+define('DB_USER', app_env('DB_USER', 'root'));
+define('DB_PASS', app_env('DB_PASS', ''));
+define('DB_CHARSET', app_env('DB_CHARSET', 'utf8mb4'));
+
+$mailSettings = [
+    'transport' => strtolower(app_env('MAIL_TRANSPORT', 'smtp')),
+    'from_address' => app_env('MAIL_FROM_ADDRESS', ''),
+    'from_name' => app_env('MAIL_FROM_NAME', 'CACSUP Sénégal'),
+    'host' => app_env('SMTP_HOST', ''),
+    'port' => (int) app_env('SMTP_PORT', '587'),
+    'encryption' => strtolower(app_env('SMTP_ENCRYPTION', 'tls')),
+    'username' => app_env('SMTP_USERNAME', ''),
+    'password' => app_env('SMTP_PASSWORD', '')
+];
 
 // URL de base du site
 $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';

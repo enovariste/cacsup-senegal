@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/includes/SmtpMailer.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -42,12 +43,17 @@ if ($mode === 'send') {
 
     $subject = 'Code de vérification de votre email - CACSUP Sénégal';
     $body = "Votre code de vérification est : {$code}\n\nCe code expire dans 10 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.";
-    $headers = "From: CACSUP Sénégal <" . $site_settings['contact_email'] . ">\r\n" .
-        "Content-Type: text/plain; charset=UTF-8\r\n";
 
-    if (!mail($email, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers)) {
+    try {
+        if (($mailSettings['transport'] ?? '') !== 'smtp') {
+            throw new RuntimeException('The configured mail transport is not supported.');
+        }
+        $mailer = new SmtpMailer($mailSettings);
+        $mailer->sendText($email, $subject, $body);
+    } catch (Throwable $exception) {
         unset($_SESSION['recommendation_email_code']);
-        verification_response(false, "L'envoi du code a échoué. Vérifiez la configuration d'envoi des emails du serveur.", 500);
+        error_log('Recommendation verification email failed: ' . $exception->getMessage());
+        verification_response(false, "L'envoi du code a échoué. Vérifiez la configuration SMTP du serveur.", 500);
     }
 
     verification_response(true, 'Un code de vérification a été envoyé à cette adresse.');
