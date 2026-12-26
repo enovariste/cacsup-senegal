@@ -1,0 +1,31 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+config.local.php
+
+# Logs and generated database exports
+*.log
+error_log
+*.sql
+*.sql.gz
+*.zip
+
+# Locally uploaded/user-specific files; keep the shipped site assets below
+uploads/*
+!uploads/atelier-durable.jpg
+!uploads/bourses-etudes.jpg
+!uploads/default-article.jpg
+!uploads/favicon.png
+!uploads/forum-citoyen.jpg
+!uploads/gallery1.jpg
+!uploads/gallery2.jpg
+!uploads/gallery3.jpg
+!uploads/gallery4.jpg
+!uploads/hero-banner.jpg
+!uploads/logo.png
+!uploads/reforestation.jpg
+
+# Local agent tooling and scratch scripts
+.devin/
+scratch/

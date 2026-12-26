@@ -1,0 +1,23 @@
+# Configuration Apache pour CACSUP Sénégal
+# URLs propres et sécurité
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Ne pas réécrire si le fichier ou le dossier existe réellement
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Règle pour les articles : article/slug-de-l-article
+    RewriteRule ^article/([a-zA-Z0-9\-]+)/?$ article.php?slug=$1 [L,QSA]
+
+    # Règle pour les pages fixes : page/slug-de-la-page
+    RewriteRule ^page/([a-zA-Z0-9\-]+)/?$ page.php?slug=$1 [L,QSA]
+
+    # Règle pour les catégories : categorie/slug-de-la-categorie
+    RewriteRule ^categorie/([a-zA-Z0-9\-]+)/?$ index.php?category=$1 [L,QSA]
+
+    # Règle pour la page Séminaires et Formations
+    RewriteRule ^seminaires-formations/?$ seminaires-formations.php [L,QSA]
+
+</IfModule>
