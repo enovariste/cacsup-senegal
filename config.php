@@ -52,11 +52,25 @@ function app_env($name, $default = '') {
     return $value === false ? $default : $value;
 }
 
-define('DB_HOST', app_env('DB_HOST', 'localhost'));
-define('DB_PORT', app_env('DB_PORT', '3306'));
-define('DB_NAME', app_env('DB_NAME', 'cacsucsb_cacsup_db'));
-define('DB_USER', app_env('DB_USER', 'root'));
-define('DB_PASS', app_env('DB_PASS', ''));
+$defaultEnvironment = in_array(strtolower($_SERVER['HTTP_HOST'] ?? ''), ['localhost', '127.0.0.1'], true) ? 'development' : 'production';
+$isProduction = strtolower(app_env('APP_ENV', $defaultEnvironment)) === 'production';
+$dbHost = app_env('DB_HOST', $isProduction ? '' : 'localhost');
+$dbPort = app_env('DB_PORT', '3306');
+$dbName = app_env('DB_NAME', 'cacsucsb_cacsup_db');
+$dbUser = app_env('DB_USER', $isProduction ? '' : 'root');
+$dbPass = app_env('DB_PASS', '');
+
+if ($isProduction && ($dbHost === '' || $dbName === '' || $dbUser === '' || $dbPass === '')) {
+    error_log('Production database configuration is incomplete; set DB_HOST, DB_NAME, DB_USER and DB_PASS in the hosting environment.');
+    http_response_code(500);
+    die('Configuration de la base de données de production incomplète. Contactez l’administrateur du site.');
+}
+
+define('DB_HOST', $dbHost);
+define('DB_PORT', $dbPort);
+define('DB_NAME', $dbName);
+define('DB_USER', $dbUser);
+define('DB_PASS', $dbPass);
 define('DB_CHARSET', app_env('DB_CHARSET', 'utf8mb4'));
 
 $mailSettings = [
