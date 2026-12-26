@@ -47,8 +47,9 @@ include __DIR__ . '/includes/header.php';
                         <div class="card-article-img-wrapper">
                             <span class="badge-category"><?= sanitize($article['category_name']) ?></span>
                             <?php 
-                            $img_path = (!empty($article['featured_image']) && file_exists(UPLOAD_DIR . $article['featured_image'])) 
-                                ? UPLOAD_URL . sanitize($article['featured_image']) 
+                            $safeArticleImage = safe_upload_path($article['featured_image'] ?? '');
+                            $img_path = ($safeArticleImage !== '' && file_exists(UPLOAD_DIR . $safeArticleImage))
+                                ? upload_url_for($safeArticleImage)
                                 : UPLOAD_URL . 'default-article.jpg';
                             ?>
                             <img src="<?= $img_path ?>" alt="<?= sanitize($article['title']) ?>" class="card-article-img">

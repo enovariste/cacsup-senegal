@@ -38,21 +38,12 @@
                         <a href="<?= BASE_URL ?>admin/login.php" class="btn btn-outline-light btn-sm"><i class="fas fa-lock me-1"></i> Espace Administration</a>
                     </div>
                     <div class="mt-2">
-                        <?php
-                        try {
-                            $visitor_stats = $pdo->query("SELECT * FROM visitor_stats LIMIT 1")->fetch();
-                            if ($visitor_stats):
-                        ?>
-                            <small class="text-white-50">
-                                <i class="fas fa-eye me-1"></i> Visiteurs: <?= number_format($visitor_stats['unique_visitors']) ?> | 
-                                <i class="fas fa-chart-line me-1"></i> Vues: <?= number_format($visitor_stats['total_visits']) ?>
-                            </small>
-                        <?php 
-                            endif;
-                        } catch (Exception $e) {
-                            // Silently fail if tables don't exist
-                        }
-                        ?>
+                        <?php $visitorStats = getVisitorStats(); ?>
+                        <div class="visitor-counter text-white-50">
+                            <span><i class="fas fa-users me-1"></i> Visiteurs uniques: <?= number_format($visitorStats['unique_visitors']) ?></span>
+                            <span><i class="fas fa-eye me-1"></i> Vues aujourd’hui: <?= number_format($visitorStats['today_visits']) ?></span>
+                            <span><i class="fas fa-chart-line me-1"></i> Vues totales: <?= number_format($visitorStats['total_visits']) ?></span>
+                        </div>
                     </div>
                 </div>
             </div>

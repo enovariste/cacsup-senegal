@@ -4,8 +4,10 @@
  * Édition WYSIWYG TinyMCE avec formatage automatique text-align: justify
  */
 
+require_once __DIR__ . '/../config.php';
 include __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/../models/Page.php';
+
 
 // Add new columns to pages table if they don't exist
 $columns = $pdo->query("SHOW COLUMNS FROM pages")->fetchAll();
@@ -35,8 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error_msg = "Session expirée ou jeton CSRF invalide.";
     } else {
         $title = trim($_POST['title'] ?? '');
-        $content = $_POST['content'] ?? ''; // TinyMCE content
-        $featured_image = $_POST['featured_image'] ?? null;
+        $content = sanitize_rich_html((string) ($_POST['content'] ?? ''));
+        $featured_image = safe_upload_path($_POST['featured_image'] ?? '') ?: null;
         $end_media_type = $_POST['end_media_type'] ?? null;
         $end_media_url = trim($_POST['end_media_url'] ?? '');
         
@@ -60,8 +62,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        if (empty($title) || empty($content)) {
-            $error_msg = "Le titre et le contenu ne peuvent pas être vides.";
+        if (empty($title) || empty($content) || strlen($title) > 255 || !in_array($end_media_type, [null, '', 'photo', 'video', 'youtube'], true)) {
+            $error_msg = "Le titre, le contenu et le type de média doivent être valides.";
+        } elseif ($end_media_type === 'youtube' && (!filter_var($end_media_url, FILTER_VALIDATE_URL) || !in_array(strtolower((string) parse_url($end_media_url, PHP_URL_HOST)), ['youtube.com', 'www.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'], true))) {
+            $error_msg = "L'URL doit être une vidéo YouTube valide.";
+        } elseif ($end_media_type === 'video' && (!filter_var($end_media_url, FILTER_VALIDATE_URL) || strtolower((string) parse_url($end_media_url, PHP_URL_SCHEME)) !== 'https')) {
+            $error_msg = "L'URL vidéo doit utiliser HTTPS.";
         } else {
             if ($pageModel->update($page_id, $title, $content, $featured_image, $end_media_type, $end_media_url)) {
                 $success_msg = "Page mise à jour avec succès ! Le contenu est configuré pour s'afficher en texte justifié.";
@@ -111,9 +117,10 @@ $csrf_token = generate_csrf_token();
                         <label class="form-label font-weight-bold">Image mise en avant</label>
                         <input type="file" name="featured_image_file" class="form-control" accept="image/*">
                         <small class="text-muted">Cette image s'affichera au début du contenu de la page. Formats acceptés: JPG, PNG, GIF, WEBP</small>
-                        <?php if (!empty($current_page_data['featured_image'])): ?>
+                        <?php $safePageImage = safe_upload_path($current_page_data['featured_image'] ?? ''); ?>
+                        <?php if ($safePageImage !== '' && file_exists(UPLOAD_DIR . $safePageImage)): ?>
                             <div class="mt-2">
-                                <img src="<?= UPLOAD_URL . sanitize($current_page_data['featured_image']) ?>" alt="Image actuelle" class="img-thumbnail" style="max-height: 150px;">
+                                <img src="<?= upload_url_for($safePageImage) ?>" alt="Image actuelle" class="img-thumbnail" style="max-height: 150px;">
                                 <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="document.querySelector('[name=featured_image]').value=''; this.parentElement.querySelector('img').remove();">Supprimer</button>
                             </div>
                         <?php endif; ?>

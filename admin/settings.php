@@ -29,8 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $contact_email = trim($_POST['contact_email'] ?? '');
         $home_video_url = trim($_POST['home_video_url'] ?? '');
         
-        $site_logo = $_POST['existing_logo'] ?? 'logo.png';
-        $favicon_path = $_POST['existing_favicon'] ?? 'favicon.png';
+        $site_logo = safe_upload_path($_POST['existing_logo'] ?? '') ?: 'logo.png';
+        $favicon_path = safe_upload_path($_POST['existing_favicon'] ?? '') ?: 'favicon.png';
 
         // Upload Logo
         if (isset($_FILES['logo_file']) && $_FILES['logo_file']['error'] === UPLOAD_ERR_OK) {
@@ -113,8 +113,9 @@ $csrf_token = generate_csrf_token();
                         <label class="form-label font-weight-bold">Logo du site</label>
                         <input type="file" name="logo_file" class="form-control mb-2" accept="image/*">
                         <small class="text-muted d-block mb-2">Aperçu du logo actuel :</small>
-                        <?php if (!empty($settings['site_logo']) && file_exists(UPLOAD_DIR . $settings['site_logo'])): ?>
-                            <img src="<?= UPLOAD_URL . sanitize($settings['site_logo']) ?>" alt="Logo actuel" style="max-height: 70px;" class="p-2 bg-white rounded border">
+                        <?php $safeSettingsLogo = safe_upload_path($settings['site_logo'] ?? ''); ?>
+                        <?php if ($safeSettingsLogo !== '' && file_exists(UPLOAD_DIR . $safeSettingsLogo)): ?>
+                            <img src="<?= upload_url_for($safeSettingsLogo) ?>" alt="Logo actuel" style="max-height: 70px;" class="p-2 bg-white rounded border">
                         <?php else: ?>
                             <span class="badge bg-secondary">Logo par défaut</span>
                         <?php endif; ?>
@@ -127,8 +128,9 @@ $csrf_token = generate_csrf_token();
                         <label class="form-label font-weight-bold">Favicon (icône du navigateur)</label>
                         <input type="file" name="favicon_file" class="form-control mb-2" accept="image/*">
                         <small class="text-muted d-block mb-2">Aperçu de la favicon actuelle (s'affiche dans le &lt;head&gt;) :</small>
-                        <?php if (!empty($settings['favicon_path']) && file_exists(UPLOAD_DIR . $settings['favicon_path'])): ?>
-                            <img src="<?= UPLOAD_URL . sanitize($settings['favicon_path']) ?>" alt="Favicon actuelle" style="width: 32px; height: 32px;" class="p-1 bg-white rounded border">
+                        <?php $safeSettingsFavicon = safe_upload_path($settings['favicon_path'] ?? ''); ?>
+                        <?php if ($safeSettingsFavicon !== '' && file_exists(UPLOAD_DIR . $safeSettingsFavicon)): ?>
+                            <img src="<?= upload_url_for($safeSettingsFavicon) ?>" alt="Favicon actuelle" style="width: 32px; height: 32px;" class="p-1 bg-white rounded border">
                         <?php else: ?>
                             <span class="badge bg-secondary">Favicon par défaut</span>
                         <?php endif; ?>

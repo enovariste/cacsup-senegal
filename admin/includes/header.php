@@ -24,8 +24,9 @@ $current_page = basename($_SERVER['PHP_SELF']);
 
     <!-- Favicon -->
     <?php 
-    $favicon_url = !empty($site_settings['favicon_path']) 
-        ? UPLOAD_URL . sanitize($site_settings['favicon_path']) 
+    $safeFaviconPath = safe_upload_path($site_settings['favicon_path'] ?? '');
+    $favicon_url = ($safeFaviconPath !== '' && file_exists(UPLOAD_DIR . $safeFaviconPath))
+        ? upload_url_for($safeFaviconPath)
         : BASE_URL . 'assets/img/favicon.png';
     ?>
     <link rel="icon" type="image/x-icon" href="<?= $favicon_url ?>">
@@ -149,9 +150,10 @@ $current_page = basename($_SERVER['PHP_SELF']);
                 <a href="<?= BASE_URL ?>" target="_blank" class="nav-link text-info px-2">
                     <i class="fas fa-external-link-alt me-2"></i> Voir le site Front
                 </a>
-                <a href="<?= BASE_URL ?>admin/logout.php" class="btn btn-danger btn-sm text-start mt-2">
-                    <i class="fas fa-sign-out-alt me-2"></i> Déconnexion
-                </a>
+                <form action="<?= BASE_URL ?>admin/logout.php" method="POST" class="mt-2">
+                    <input type="hidden" name="csrf_token" value="<?= sanitize(generate_csrf_token()) ?>">
+                    <button type="submit" class="btn btn-danger btn-sm text-start w-100"><i class="fas fa-sign-out-alt me-2"></i> Déconnexion</button>
+                </form>
             </div>
         </div>
 

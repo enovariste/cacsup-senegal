@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config.php';
+include __DIR__ . '/includes/header.php';
 
 // Créer la table videos si elle n'existe pas
 $pdo->exec("CREATE TABLE IF NOT EXISTS videos (
@@ -38,7 +39,6 @@ if ($video_count == 0) {
     }
 }
 
-include __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/../models/Video.php';
 
 $videoModel = new Video($pdo);
@@ -48,16 +48,12 @@ $error_msg = '';
 
 $action = $_GET['action'] ?? 'list';
 $video_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$isDeleteAction = $action === 'delete';
 
-// SUPPRESSION
-if ($action === 'delete' && $video_id > 0) {
-    $token = $_GET['csrf_token'] ?? '';
-    if (verify_csrf_token($token)) {
-        if ($videoModel->delete($video_id)) {
-            $success_msg = "Vidéo supprimée avec succès.";
-        } else {
-            $error_msg = "Erreur lors de la suppression de la vidéo.";
-        }
+// Destructive actions require POST and a CSRF token.
+if ($action === 'delete' && $video_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $success_msg = $videoModel->delete($video_id) ? "Vidéo supprimée avec succès." : "Erreur lors de la suppression de la vidéo.";
     } else {
         $error_msg = "Jeton de sécurité invalide.";
     }
@@ -65,7 +61,7 @@ if ($action === 'delete' && $video_id > 0) {
 }
 
 // TRAITEMENT DU FORMULAIRE
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isDeleteAction) {
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf_token($token)) {
         $error_msg = "Jeton CSRF invalide.";
@@ -78,12 +74,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($title) || empty($youtube_id)) {
             $error_msg = "Le titre et l'ID YouTube sont obligatoires.";
         } else {
-            // Extraire l'ID YouTube depuis l'URL si nécessaire
-            if (preg_match('/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i', $youtube_id, $matches)) {
+            // Extract the ID from supported YouTube URLs and reject arbitrary values.
+            if (preg_match('/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([A-Za-z0-9_-]{11})/i', $youtube_id, $matches)) {
                 $youtube_id = $matches[1];
             }
-
-            if ($video_id > 0) {
+            if (!preg_match('/^[A-Za-z0-9_-]{11}$/', $youtube_id) || strlen($title) > 255 || strlen($description) > 5000 ||
+                ($thumbnail !== '' && (!filter_var($thumbnail, FILTER_VALIDATE_URL) || strtolower((string) parse_url($thumbnail, PHP_URL_SCHEME)) !== 'https' || !in_array(strtolower((string) parse_url($thumbnail, PHP_URL_HOST)), ['img.youtube.com', 'i.ytimg.com'], true)))) {
+                $error_msg = "ID YouTube, miniature ou description invalide.";
+            } elseif ($video_id > 0) {
                 if ($videoModel->update($video_id, $title, $youtube_id, $description, $thumbnail)) {
                     $success_msg = "Vidéo mise à jour avec succès !";
                     $action = 'list';
@@ -208,7 +206,7 @@ $csrf_token = generate_csrf_token();
                                         <td class="text-end">
                                             <a href="https://youtube.com/watch?v=<?= sanitize($v['youtube_id']) ?>" target="_blank" class="btn btn-sm btn-outline-info me-1"><i class="fas fa-external-link-alt"></i></a>
                                             <a href="<?= BASE_URL ?>admin/mediatheque.php?action=edit&id=<?= $v['id'] ?>" class="btn btn-sm btn-outline-primary me-1"><i class="fas fa-edit"></i></a>
-                                            <a href="<?= BASE_URL ?>admin/mediatheque.php?action=delete&id=<?= $v['id'] ?>&csrf_token=<?= $csrf_token ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Supprimer cette vidéo ?');"><i class="fas fa-trash-alt"></i></a>
+                                            <form action="<?= BASE_URL ?>admin/mediatheque.php?action=delete&id=<?= (int)$v['id'] ?>" method="POST" class="d-inline" onsubmit="return confirm('Supprimer cette vidéo ?');"><input type="hidden" name="csrf_token" value="<?= sanitize($csrf_token) ?>"><button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash-alt"></i></button></form>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

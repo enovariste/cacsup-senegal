@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config.php';
+include __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/../models/Recommendation.php';
 
 // Créer la table recommendations si elle n'existe pas
@@ -28,7 +29,6 @@ try {
     // Index may already exist, ignore error
 }
 
-include __DIR__ . '/includes/header.php';
 $recommendationModel = new Recommendation($pdo);
 
 $success_msg = '';
@@ -38,9 +38,9 @@ $action = $_GET['action'] ?? 'list';
 $req_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
 // CHANGEMENT DE STATUT
-if ($action === 'status' && $req_id > 0 && isset($_GET['status'])) {
-    $token = $_GET['csrf_token'] ?? '';
-    $new_status = $_GET['status'];
+if ($action === 'status' && $req_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = $_POST['csrf_token'] ?? '';
+    $new_status = $_POST['status'] ?? '';
     if (verify_csrf_token($token) && in_array($new_status, ['pending', 'approved', 'rejected'])) {
         if ($recommendationModel->updateStatus($req_id, $new_status)) {
             $success_msg = "Statut mis à jour avec succès.";
@@ -54,8 +54,8 @@ if ($action === 'status' && $req_id > 0 && isset($_GET['status'])) {
 }
 
 // SUPPRESSION
-if ($action === 'delete' && $req_id > 0) {
-    $token = $_GET['csrf_token'] ?? '';
+if ($action === 'delete' && $req_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = $_POST['csrf_token'] ?? '';
     if (verify_csrf_token($token)) {
         if ($recommendationModel->delete($req_id)) {
             $success_msg = "Demande supprimée avec succès.";
@@ -141,13 +141,13 @@ $csrf_token = generate_csrf_token();
                                             <i class="fas fa-check"></i>
                                         </button>
                                         <ul class="dropdown-menu">
-                                            <li><a class="dropdown-item" href="?action=status&id=<?= $r['id'] ?>&status=pending&csrf_token=<?= $csrf_token ?>">En attente</a></li>
-                                            <li><a class="dropdown-item" href="?action=status&id=<?= $r['id'] ?>&status=approved&csrf_token=<?= $csrf_token ?>">Approuver</a></li>
-                                            <li><a class="dropdown-item" href="?action=status&id=<?= $r['id'] ?>&status=rejected&csrf_token=<?= $csrf_token ?>">Rejeter</a></li>
+                                            <?php foreach (['pending' => 'En attente', 'approved' => 'Approuver', 'rejected' => 'Rejeter'] as $statusValue => $statusText): ?>
+                                                <li><form action="<?= BASE_URL ?>admin/recommendations.php?action=status&id=<?= (int)$r['id'] ?>" method="POST"><input type="hidden" name="csrf_token" value="<?= sanitize($csrf_token) ?>"><input type="hidden" name="status" value="<?= sanitize($statusValue) ?>"><button class="dropdown-item" type="submit"><?= sanitize($statusText) ?></button></form></li>
+                                            <?php endforeach; ?>
                                         </ul>
                                     </div>
                                     <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#detailModal<?= $r['id'] ?>"><i class="fas fa-eye"></i></button>
-                                    <a href="?action=delete&id=<?= $r['id'] ?>&csrf_token=<?= $csrf_token ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Supprimer cette demande ?');"><i class="fas fa-trash-alt"></i></a>
+                                    <form action="<?= BASE_URL ?>admin/recommendations.php?action=delete&id=<?= (int)$r['id'] ?>" method="POST" class="d-inline" onsubmit="return confirm('Supprimer cette demande ?');"><input type="hidden" name="csrf_token" value="<?= sanitize($csrf_token) ?>"><button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash-alt"></i></button></form>
                                 </td>
                             </tr>
 
@@ -187,7 +187,11 @@ $csrf_token = generate_csrf_token();
                                                 </div>
                                                 <?php if (!empty($r['cv_path'])): ?>
                                                     <div class="col-12">
-                                                        <strong>CV:</strong> <a href="<?= UPLOAD_URL . sanitize($r['cv_path']) ?>" target="_blank" class="btn btn-sm btn-outline-primary"><i class="fas fa-download me-1"></i> Télécharger</a>
+                                                        <form action="<?= BASE_URL ?>admin/download_cv.php" method="POST" class="d-inline">
+                                                            <input type="hidden" name="csrf_token" value="<?= sanitize($csrf_token) ?>">
+                                                            <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                                                            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fas fa-download me-1"></i> Télécharger le CV</button>
+                                                        </form>
                                                     </div>
                                                 <?php endif; ?>
                                                 <div class="col-12">

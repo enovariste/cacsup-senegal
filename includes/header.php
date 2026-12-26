@@ -17,8 +17,9 @@ $active_menu = $active_menu ?? 'accueil';
 
     <!-- Favicon Dynamique -->
     <?php 
-    $favicon_url = !empty($site_settings['favicon_path']) 
-        ? UPLOAD_URL . sanitize($site_settings['favicon_path']) 
+    $safeFaviconPath = safe_upload_path($site_settings['favicon_path'] ?? '');
+    $favicon_url = ($safeFaviconPath !== '' && file_exists(UPLOAD_DIR . $safeFaviconPath))
+        ? upload_url_for($safeFaviconPath)
         : BASE_URL . 'assets/img/favicon.png';
     ?>
     <link rel="icon" type="image/x-icon" href="<?= $favicon_url ?>">
@@ -40,8 +41,9 @@ $active_menu = $active_menu ?? 'accueil';
     <header class="top-header text-center">
         <div class="container">
             <a href="<?= BASE_URL ?>" class="text-decoration-none">
-                <?php if (!empty($site_settings['site_logo']) && file_exists(UPLOAD_DIR . $site_settings['site_logo'])): ?>
-                    <img src="<?= UPLOAD_URL . sanitize($site_settings['site_logo']) ?>" alt="<?= sanitize($site_settings['site_name']) ?>" class="site-logo-img mb-2">
+                <?php $safeSiteLogo = safe_upload_path($site_settings['site_logo'] ?? ''); ?>
+                <?php if ($safeSiteLogo !== '' && file_exists(UPLOAD_DIR . $safeSiteLogo)): ?>
+                    <img src="<?= upload_url_for($safeSiteLogo) ?>" alt="<?= sanitize($site_settings['site_name']) ?>" class="site-logo-img mb-2">
                 <?php else: ?>
                     <h1 class="site-title"><?= sanitize($site_settings['site_name']) ?></h1>
                 <?php endif; ?>

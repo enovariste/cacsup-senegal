@@ -4,12 +4,23 @@
  * CACSUP Sénégal - Architecture MVC PHP Natif
  */
 
-// Démarrage sécurisé de la session
+// Secure session settings must be applied before starting the session.
 if (session_status() === PHP_SESSION_NONE) {
-    // Configuration sécurisée du cookie de session
-    ini_set('session.cookie_httponly', 1);
-    ini_set('session.use_only_cookies', 1);
+    $requestIsHttps = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.cookie_secure', $requestIsHttps ? '1' : '0');
+    ini_set('session.cookie_samesite', 'Lax');
     session_start();
+}
+
+// Baseline browser security headers. CSP is intentionally not set until inline scripts are migrated.
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 }
 
 // Load optional local .env values without overriding variables provided by the host.
@@ -59,15 +70,25 @@ $mailSettings = [
     'password' => app_env('SMTP_PASSWORD', '')
 ];
 
-// URL de base du site
-$protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$script_dir = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
-// Si on est dans le sous-dossier /admin, on remonte d'un cran pour BASE_URL
-if (basename($script_dir) === 'admin') {
-    $script_dir = dirname($script_dir);
+// Use an explicit APP_URL in production; never trust an arbitrary Host header.
+$configuredAppUrl = trim(app_env('APP_URL', ''));
+if ($configuredAppUrl !== '') {
+    $parsedAppUrl = filter_var($configuredAppUrl, FILTER_VALIDATE_URL) ? parse_url($configuredAppUrl) : false;
+    if (!$parsedAppUrl || !in_array(strtolower($parsedAppUrl['scheme'] ?? ''), ['http', 'https'], true) ||
+        empty($parsedAppUrl['host']) || isset($parsedAppUrl['user']) || isset($parsedAppUrl['pass'])) {
+        throw new RuntimeException('APP_URL must be a valid absolute HTTP(S) URL without credentials.');
+    }
+    define('BASE_URL', rtrim($configuredAppUrl, '/') . '/');
+} else {
+    $protocol = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off' ? 'https' : 'http';
+    $host = strtolower($_SERVER['HTTP_HOST'] ?? 'localhost');
+    if (!preg_match('/^(localhost|127\\.0\\.0\\.1|cacsup-senegal\\.org|www\\.cacsup-senegal\\.org)(:\\d{1,5})?$/', $host)) {
+        $host = 'localhost';
+    }
+    $script_dir = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\');
+    if (basename($script_dir) === 'admin') $script_dir = dirname($script_dir);
+    define('BASE_URL', rtrim($protocol . '://' . $host . $script_dir, '/') . '/');
 }
-define('BASE_URL', rtrim($protocol . '://' . $host . $script_dir, '/') . '/');
 
 // Configuration du dossier d'upload d'images
 define('UPLOAD_DIR', __DIR__ . '/uploads/');
@@ -83,8 +104,9 @@ try {
     ];
     $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
 } catch (PDOException $e) {
-    // En production, afficher un message convivial
-    die("Erreur de connexion à la base de données : " . $e->getMessage() . "<br>Veuillez créer la base de données <strong>cacsucsb_cacsup_db</strong> dans phpMyAdmin.");
+    error_log('Database connection failed: ' . $e->getMessage());
+    http_response_code(500);
+    die('Service temporairement indisponible. Vérifiez la configuration de la base de données.');
 }
 
 /**
@@ -124,8 +146,111 @@ function generate_csrf_token() {
     return $_SESSION['csrf_token'];
 }
 
+function safe_upload_path($path) {
+    $path = str_replace('\\', '/', trim((string) $path));
+    $allowedRoots = ['videos', 'partners', 'pages', 'events', 'cv'];
+    $parts = explode('/', $path);
+    if (count($parts) === 1) {
+        $filename = $parts[0];
+    } elseif (count($parts) === 2 && in_array($parts[0], $allowedRoots, true)) {
+        $filename = $parts[1];
+    } else {
+        return '';
+    }
+    if ($filename === '' || $filename === '.' || $filename === '..' || !preg_match('/^[A-Za-z0-9_.-]{1,180}$/', $filename)) return '';
+    return $path;
+}
+
+function upload_url_for($path) {
+    $safePath = safe_upload_path($path);
+    return $safePath === '' ? '' : UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $safePath)));
+}
+
+function require_admin_json() {
+    if (empty($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
+        http_response_code(401);
+        echo json_encode(['error' => 'Authentication required.']);
+        exit;
+    }
+}
+
+/** Allow only a small set of formatting tags in CMS-authored rich text. */
+function sanitize_rich_html($html) {
+    $allowedTags = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'blockquote', 'h2', 'h3', 'h4', 'h5', 'a', 'img'];
+    $document = new DOMDocument('1.0', 'UTF-8');
+    $previous = libxml_use_internal_errors(true);
+    $document->loadHTML('<?xml encoding="UTF-8"><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+
+    $root = $document->getElementsByTagName('div')->item(0);
+    if (!$root) return '';
+    $sanitizeNode = function ($node) use (&$sanitizeNode, $allowedTags) {
+        for ($child = $node->firstChild; $child; ) {
+            $next = $child->nextSibling;
+            if ($child instanceof DOMElement) {
+                $tag = strtolower($child->tagName);
+                if (!in_array($tag, $allowedTags, true)) {
+                    if (in_array($tag, ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math'], true)) {
+                        $node->removeChild($child);
+                    } else {
+                        while ($child->firstChild) $node->insertBefore($child->firstChild, $child);
+                        $node->removeChild($child);
+                    }
+                } else {
+                    $safeHref = '';
+                    $safeImageSrc = '';
+                    $safeImageAlt = '';
+                    if ($tag === 'a') {
+                        $candidate = trim($child->getAttribute('href'));
+                        $parts = parse_url($candidate);
+                        if ($parts && isset($parts['scheme']) && in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
+                            $safeHref = $candidate;
+                        }
+                    } elseif ($tag === 'img') {
+                        $candidate = trim($child->getAttribute('src'));
+                        $uploadPrefix = parse_url(UPLOAD_URL, PHP_URL_PATH);
+                        if (strpos($candidate, UPLOAD_URL) === 0) {
+                            $relative = substr($candidate, strlen(UPLOAD_URL));
+                            $safePath = safe_upload_path($relative);
+                            if ($safePath !== '') $safeImageSrc = upload_url_for($safePath);
+                        } elseif ($uploadPrefix && strpos($candidate, $uploadPrefix) === 0) {
+                            $relative = substr($candidate, strlen($uploadPrefix));
+                            $safePath = safe_upload_path($relative);
+                            if ($safePath !== '') $safeImageSrc = upload_url_for($safePath);
+                        }
+                        $safeImageAlt = trim($child->getAttribute('alt'));
+                    }
+                    foreach (iterator_to_array($child->attributes) as $attribute) $child->removeAttribute($attribute->name);
+                    if ($tag === 'a' && $safeHref !== '') {
+                        $child->setAttribute('href', $safeHref);
+                        $child->setAttribute('rel', 'nofollow noopener noreferrer');
+                    } elseif ($tag === 'img') {
+                        if ($safeImageSrc === '') {
+                            $child->parentNode->removeChild($child);
+                            $child = $next;
+                            continue;
+                        }
+                        $child->setAttribute('src', $safeImageSrc);
+                        $child->setAttribute('alt', $safeImageAlt);
+                        $child->setAttribute('loading', 'lazy');
+                    }
+                    $sanitizeNode($child);
+                }
+            } elseif ($child instanceof DOMComment) {
+                $node->removeChild($child);
+            }
+            $child = $next;
+        }
+    };
+    $sanitizeNode($root);
+    $result = '';
+    foreach ($root->childNodes as $child) $result .= $document->saveHTML($child);
+    return $result;
+}
+
 function verify_csrf_token($token) {
-    if (!isset($_SESSION['csrf_token']) || empty($token)) {
+    if (!is_string($token) || !isset($_SESSION['csrf_token']) || empty($token)) {
         return false;
     }
     return hash_equals($_SESSION['csrf_token'], $token);
@@ -135,44 +260,78 @@ function verify_csrf_token($token) {
  * Fonction sécurisée de téléversement d'images
  */
 function upload_image($file, $subfolder = '') {
-    if (!isset($file) || $file['error'] !== UPLOAD_ERR_OK) {
-        return ['success' => false, 'message' => 'Aucun fichier téléversé ou erreur de transfert.'];
+    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
+        empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+        return ['success' => false, 'message' => 'Aucun fichier valide téléversé.'];
+    }
+    $extension = strtolower(pathinfo(basename($file['name'] ?? ''), PATHINFO_EXTENSION));
+    $maxSize = 5 * 1024 * 1024;
+    if (($file['size'] ?? PHP_INT_MAX) > $maxSize) {
+        return ['success' => false, 'message' => 'Fichier trop volumineux (maximum 5 MB).'];
     }
 
-    $target_dir = UPLOAD_DIR . ($subfolder ? rtrim($subfolder, '/') . '/' : '');
-    if (!is_dir($target_dir)) {
-        mkdir($target_dir, 0755, true);
+    $allowedFolders = ['', 'partners', 'pages', 'events'];
+    $subfolder = trim(str_replace('\\', '/', $subfolder), '/');
+    if (!in_array($subfolder, $allowedFolders, true)) {
+        return ['success' => false, 'message' => 'Dossier de destination non autorisé.'];
     }
 
-    $allowed_extensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'ico'];
-    $allowed_mimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/x-icon', 'image/vnd.microsoft.icon'];
-
-    $file_name = basename($file['name']);
-    $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
-
-    // Vérification extension et MIME
+    $allowedImages = [
+        'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'], 'png' => ['image/png'],
+        'gif' => ['image/gif'], 'webp' => ['image/webp'], 'ico' => ['image/x-icon', 'image/vnd.microsoft.icon']
+    ];
+    $allowed = $allowedImages;
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mime_type = finfo_file($finfo, $file['tmp_name']);
-    finfo_close($finfo);
-
-    if (!in_array($file_ext, $allowed_extensions) || !in_array($mime_type, $allowed_mimes)) {
-        return ['success' => false, 'message' => 'Format de fichier non autorisé. Formats acceptés: JPG, PNG, GIF, WEBP, ICO.'];
+    $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : false;
+    if ($finfo) finfo_close($finfo);
+    $validContent = isset($allowed[$extension]) && in_array($mime, $allowed[$extension], true) && @getimagesize($file['tmp_name']) !== false;
+    if (!$validContent) {
+        return ['success' => false, 'message' => 'Format de fichier non autorisé ou contenu invalide.'];
     }
 
-    // Nom de fichier unique pour éviter les écrasements
-    $new_filename = uniqid('img_', true) . '.' . $file_ext;
-    $target_filepath = $target_dir . $new_filename;
-
-    if (move_uploaded_file($file['tmp_name'], $target_filepath)) {
-        return ['success' => true, 'filename' => ($subfolder ? rtrim($subfolder, '/') . '/' : '') . $new_filename];
+    $target_dir = UPLOAD_DIR . ($subfolder !== '' ? $subfolder . DIRECTORY_SEPARATOR : '');
+    if (!is_dir($target_dir) && !mkdir($target_dir, 0755, true) && !is_dir($target_dir)) {
+        return ['success' => false, 'message' => 'Impossible de créer le dossier de destination.'];
     }
-
-    return ['success' => false, 'message' => 'Impossible d\'enregistrer le fichier sur le serveur.'];
+    $filename = bin2hex(random_bytes(16)) . '.' . $extension;
+    if (!move_uploaded_file($file['tmp_name'], $target_dir . $filename)) {
+        return ['success' => false, 'message' => 'Impossible d’enregistrer le fichier sur le serveur.'];
+    }
+    return ['success' => true, 'filename' => ($subfolder !== '' ? $subfolder . '/' : '') . $filename];
 }
 
 /**
  * Fonction sécurisée de téléversement de vidéos
  */
+function upload_document($file, $subfolder = 'cv') {
+    if ($subfolder !== 'cv' || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
+        empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name']) || ($file['size'] ?? PHP_INT_MAX) > 5 * 1024 * 1024) {
+        return ['success' => false, 'message' => 'Document invalide ou trop volumineux (maximum 5 MB).'];
+    }
+    $allowed = [
+        'pdf' => ['application/pdf'],
+        'doc' => ['application/msword', 'application/x-ole-storage'],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip']
+    ];
+    $extension = strtolower(pathinfo(basename($file['name'] ?? ''), PATHINFO_EXTENSION));
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : false;
+    if ($finfo) finfo_close($finfo);
+    if (!isset($allowed[$extension]) || !in_array($mime, $allowed[$extension], true)) {
+        return ['success' => false, 'message' => 'Le format du document n’est pas autorisé.'];
+    }
+
+    $targetDir = UPLOAD_DIR . 'cv' . DIRECTORY_SEPARATOR;
+    if (!is_dir($targetDir) && !mkdir($targetDir, 0750, true) && !is_dir($targetDir)) {
+        return ['success' => false, 'message' => 'Impossible de créer le dossier de documents.'];
+    }
+    $filename = bin2hex(random_bytes(16)) . '.' . $extension;
+    if (!move_uploaded_file($file['tmp_name'], $targetDir . $filename)) {
+        return ['success' => false, 'message' => 'Impossible d’enregistrer le document.'];
+    }
+    return ['success' => true, 'filename' => 'cv/' . $filename];
+}
+
 function upload_video($file, $subfolder = '') {
     if (!isset($file) || $file['error'] !== UPLOAD_ERR_OK) {
         $error_messages = [
@@ -188,7 +347,13 @@ function upload_video($file, $subfolder = '') {
         return ['success' => false, 'message' => $msg];
     }
 
-    $target_dir = UPLOAD_DIR . ($subfolder ? rtrim($subfolder, '/') . '/' : '');
+    $allowedFolders = ['', 'videos'];
+    $subfolder = trim(str_replace('\\', '/', $subfolder), '/');
+    if (!in_array($subfolder, $allowedFolders, true)) {
+        return ['success' => false, 'message' => 'Dossier de destination non autorisé.'];
+    }
+
+    $target_dir = UPLOAD_DIR . ($subfolder !== '' ? $subfolder . DIRECTORY_SEPARATOR : '');
     if (!is_dir($target_dir)) {
         if (!mkdir($target_dir, 0755, true)) {
             return ['success' => false, 'message' => 'Impossible de créer le dossier de destination: ' . $target_dir];
@@ -204,9 +369,20 @@ function upload_video($file, $subfolder = '') {
     $file_name = basename($file['name']);
     $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
 
-    // Vérification extension uniquement (pas de validation MIME pour éviter les problèmes)
-    if (!in_array($file_ext, $allowed_extensions)) {
-        return ['success' => false, 'message' => 'Extension non autorisée: ' . $file_ext . '. Formats acceptés: MP4, WEBM, AVI, MOV, MKV, FLV, WMV.'];
+    // Validate both the extension and detected MIME type; never trust the browser-supplied content type.
+    $allowedMimes = [
+        'mp4' => ['video/mp4'], 'webm' => ['video/webm'], 'avi' => ['video/x-msvideo', 'video/avi'],
+        'mov' => ['video/quicktime'], 'mkv' => ['video/x-matroska'], 'flv' => ['video/x-flv'],
+        'wmv' => ['video/x-ms-wmv']
+    ];
+    if (!isset($allowedMimes[$file_ext])) {
+        return ['success' => false, 'message' => 'Extension vidéo non autorisée.'];
+    }
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $detectedMime = $finfo ? finfo_file($finfo, $file['tmp_name']) : false;
+    if ($finfo) finfo_close($finfo);
+    if (!in_array($detectedMime, $allowedMimes[$file_ext], true)) {
+        return ['success' => false, 'message' => 'Le contenu ne correspond pas au format vidéo annoncé.'];
     }
 
     // Vérification de la taille (max 200MB)
@@ -216,7 +392,7 @@ function upload_video($file, $subfolder = '') {
     }
 
     // Nom de fichier unique pour éviter les écrasements
-    $new_filename = uniqid('vid_', true) . '.' . $file_ext;
+    $new_filename = bin2hex(random_bytes(16)) . '.' . $file_ext;
     $target_filepath = $target_dir . $new_filename;
 
     if (move_uploaded_file($file['tmp_name'], $target_filepath)) {
@@ -236,69 +412,6 @@ $site_settings = [
     'home_video_url' => ''
 ];
 
-// Create visitor stats table if it doesn't exist
-try {
-    $pdo->exec("CREATE TABLE IF NOT EXISTS visitor_stats (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        total_visits INT DEFAULT 0,
-        unique_visitors INT DEFAULT 0,
-        last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )");
-} catch (Exception $e) {
-    // Silently fail if table creation fails
-}
-
-// Create visitor_ips table if it doesn't exist
-try {
-    $pdo->exec("CREATE TABLE IF NOT EXISTS visitor_ips (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        ip VARCHAR(45) NOT NULL,
-        visit_date DATE NOT NULL
-    )");
-    // Create index only if it doesn't exist (MySQL compatible)
-    try {
-        $pdo->exec("CREATE INDEX idx_ip_date ON visitor_ips (ip, visit_date)");
-    } catch (Exception $e) {
-        // Index may already exist, ignore
-    }
-} catch (Exception $e) {
-    // Silently fail if table creation fails
-}
-
-// Initialize stats if empty
-try {
-    $stmt = $pdo->query("SELECT COUNT(*) FROM visitor_stats");
-    if ($stmt->fetchColumn() == 0) {
-        $pdo->exec("INSERT INTO visitor_stats (total_visits, unique_visitors) VALUES (0, 0)");
-    }
-} catch (Exception $e) {
-    // Silently fail if initialization fails
-}
-
-// Track visitor
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-if (!isset($_SESSION['visitor_tracked'])) {
-    try {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM visitor_ips WHERE ip = ? AND DATE(visit_date) = CURDATE()");
-        $stmt->execute([$ip]);
-        
-        if ($stmt->fetchColumn() == 0) {
-            // New unique visitor today
-            $pdo->exec("INSERT INTO visitor_ips (ip, visit_date) VALUES ('$ip', CURRENT_DATE)");
-            $pdo->exec("UPDATE visitor_stats SET total_visits = total_visits + 1, unique_visitors = unique_visitors + 1");
-        } else {
-            // Returning visitor
-            $pdo->exec("UPDATE visitor_stats SET total_visits = total_visits + 1");
-        }
-        
-        $_SESSION['visitor_tracked'] = true;
-    } catch (Exception $e) {
-        // Silently fail if tracking fails
-    }
-}
 
 try {
     $stmt = $pdo->query("SELECT * FROM settings WHERE id = 1 LIMIT 1");

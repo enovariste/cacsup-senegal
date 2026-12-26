@@ -20,16 +20,12 @@ $pdo->exec("INSERT IGNORE INTO categories (name, slug, description) VALUES ('Év
 
 $action = $_GET['action'] ?? 'list';
 $cat_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$isDeleteAction = $action === 'delete';
 
-// SUPPRESSION
-if ($action === 'delete' && $cat_id > 0) {
-    $token = $_GET['csrf_token'] ?? '';
-    if (verify_csrf_token($token)) {
-        if ($categoryModel->delete($cat_id)) {
-            $success_msg = "Catégorie supprimée avec succès.";
-        } else {
-            $error_msg = "Erreur lors de la suppression de la catégorie.";
-        }
+// Destructive actions require POST and a CSRF token.
+if ($action === 'delete' && $cat_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $success_msg = $categoryModel->delete($cat_id) ? "Catégorie supprimée avec succès." : "Erreur lors de la suppression de la catégorie.";
     } else {
         $error_msg = "Jeton de sécurité invalide.";
     }
@@ -37,7 +33,7 @@ if ($action === 'delete' && $cat_id > 0) {
 }
 
 // TRAITEMENT DU FORMULAIRE
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isDeleteAction) {
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf_token($token)) {
         $error_msg = "Jeton CSRF invalide.";
@@ -47,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $slug_input = trim($_POST['slug'] ?? '');
         $slug = !empty($slug_input) ? slugify($slug_input) : slugify($name);
         $youtube_url = trim($_POST['youtube_url'] ?? '');
-        $existing_video = $_POST['existing_video'] ?? '';
+        $existing_video = trim($_POST['existing_video'] ?? '');
 
         // Téléversement de la vidéo si fournie
         $video_path = $existing_video;
@@ -60,8 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        if (empty($name)) {
-            $error_msg = "Le nom de la catégorie est obligatoire.";
+        if (empty($name) || strlen($name) > 255 || strlen($description) > 5000 || $display_order < 0) {
+            $error_msg = "Le nom de la catégorie et les valeurs numériques doivent respecter les limites.";
+        } elseif ($youtube_url !== '' && (!filter_var($youtube_url, FILTER_VALIDATE_URL) || !in_array(strtolower((string) parse_url($youtube_url, PHP_URL_HOST)), ['youtube.com', 'www.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'], true))) {
+            $error_msg = "L'URL doit être un lien YouTube valide.";
+        } elseif ($existing_video !== '' && !preg_match('#^videos/[a-f0-9]{32}\\.(mp4|webm|avi|mov|mkv|flv|wmv)$#i', $existing_video)) {
+            $error_msg = "Le chemin de vidéo n'est pas valide.";
         } else {
             if ($cat_id > 0) {
                 if ($categoryModel->update($cat_id, $name, $slug, $description, $video_path, $youtube_url)) {
@@ -129,11 +129,12 @@ $csrf_token = generate_csrf_token();
                         <label class="form-label">Uploader une vidéo</label>
                         <input type="file" name="video_file" class="form-control" accept="video/*">
                         <small class="text-muted">Formats acceptés: MP4, WEBM, AVI (Max 200MB)</small>
-                        <?php if (!empty($edit_category['video_path'])): ?>
+                        <?php $safeCategoryVideo = safe_upload_path($edit_category['video_path'] ?? ''); ?>
+                        <?php if ($safeCategoryVideo !== '' && file_exists(UPLOAD_DIR . $safeCategoryVideo)): ?>
                             <div class="mt-2">
                                 <small class="text-muted">Vidéo actuelle :</small><br>
                                 <video controls style="max-height: 80px;" class="rounded border">
-                                    <source src="<?= UPLOAD_URL . sanitize($edit_category['video_path']) ?>">
+                                    <source src="<?= upload_url_for($safeCategoryVideo) ?>">
                                 </video>
                             </div>
                         <?php endif; ?>
@@ -186,7 +187,7 @@ $csrf_token = generate_csrf_token();
                                         <td><small class="text-muted"><?= sanitize($c['description'] ?: 'Aucune') ?></small></td>
                                         <td class="text-end">
                                             <a href="<?= BASE_URL ?>admin/categories.php?action=edit&id=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary me-1"><i class="fas fa-edit"></i></a>
-                                            <a href="<?= BASE_URL ?>admin/categories.php?action=delete&id=<?= $c['id'] ?>&csrf_token=<?= $csrf_token ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Supprimer cette catégorie ?');"><i class="fas fa-trash-alt"></i></a>
+                                            <form action="<?= BASE_URL ?>admin/categories.php?action=delete&id=<?= (int)$c['id'] ?>" method="POST" class="d-inline" onsubmit="return confirm('Supprimer cette catégorie ?');"><input type="hidden" name="csrf_token" value="<?= sanitize($csrf_token) ?>"><button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash-alt"></i></button></form>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

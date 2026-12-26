@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config.php';
+include __DIR__ . '/includes/header.php';
 
 // Créer la table partners si elle n'existe pas
 $pdo->exec("CREATE TABLE IF NOT EXISTS partners (
@@ -20,7 +21,6 @@ try {
     // Index may already exist, ignore error
 }
 
-include __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/../models/Partner.php';
 
 $partnerModel = new Partner($pdo);
@@ -30,16 +30,12 @@ $error_msg = '';
 
 $action = $_GET['action'] ?? 'list';
 $partner_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$isDeleteAction = $action === 'delete';
 
-// SUPPRESSION
-if ($action === 'delete' && $partner_id > 0) {
-    $token = $_GET['csrf_token'] ?? '';
-    if (verify_csrf_token($token)) {
-        if ($partnerModel->delete($partner_id)) {
-            $success_msg = "Partenaire supprimé avec succès.";
-        } else {
-            $error_msg = "Erreur lors de la suppression du partenaire.";
-        }
+// Destructive actions require POST and a CSRF token.
+if ($action === 'delete' && $partner_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $success_msg = $partnerModel->delete($partner_id) ? "Partenaire supprimé avec succès." : "Erreur lors de la suppression du partenaire.";
     } else {
         $error_msg = "Jeton de sécurité invalide.";
     }
@@ -47,7 +43,7 @@ if ($action === 'delete' && $partner_id > 0) {
 }
 
 // TRAITEMENT DU FORMULAIRE
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isDeleteAction) {
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf_token($token)) {
         $error_msg = "Jeton CSRF invalide.";
@@ -73,8 +69,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         
-        if (empty($name)) {
-            $error_msg = "Le nom du partenaire est obligatoire.";
+        if (empty($name) || strlen($name) > 255) {
+            $error_msg = "Le nom du partenaire est obligatoire et ne peut dépasser 255 caractères.";
+        } elseif ($website_url !== '' && (!filter_var($website_url, FILTER_VALIDATE_URL) || !in_array(strtolower((string) parse_url($website_url, PHP_URL_SCHEME)), ['http', 'https'], true))) {
+            $error_msg = "Le site web doit utiliser une URL HTTP ou HTTPS valide.";
         } elseif (empty($logo_path) && $partner_id == 0) {
             $error_msg = "Le logo est obligatoire.";
         } else {
@@ -140,9 +138,10 @@ $csrf_token = generate_csrf_token();
                         <label class="form-label font-weight-bold">Logo *</label>
                         <input type="file" name="logo" class="form-control" <?= ($partner_id > 0) ? '' : 'required' ?> accept="image/*">
                         <small class="text-muted">Formats acceptés: JPG, PNG, GIF, WEBP</small>
-                        <?php if ($partner_id > 0 && !empty($edit_partner['logo_path'])): ?>
+                        <?php $safePartnerLogo = safe_upload_path($edit_partner['logo_path'] ?? ''); ?>
+                        <?php if ($partner_id > 0 && $safePartnerLogo !== '' && file_exists(UPLOAD_DIR . $safePartnerLogo)): ?>
                             <div class="mt-2">
-                                <img src="<?= UPLOAD_URL . sanitize($edit_partner['logo_path']) ?>" alt="Logo actuel" class="img-thumbnail" style="max-height: 80px;">
+                                <img src="<?= upload_url_for($safePartnerLogo) ?>" alt="Logo actuel" class="img-thumbnail" style="max-height: 80px;">
                             </div>
                         <?php endif; ?>
                     </div>
@@ -196,12 +195,15 @@ $csrf_token = generate_csrf_token();
                                 <?php foreach ($all_partners as $p): ?>
                                     <tr>
                                         <td>
-                                            <img src="<?= UPLOAD_URL . sanitize($p['logo_path']) ?>" alt="<?= sanitize($p['name']) ?>" class="rounded" style="width: 60px; height: 40px; object-fit: contain;">
+                                            <?php $safePartnerLogo = safe_upload_path($p['logo_path'] ?? ''); ?>
+                                            <?php if ($safePartnerLogo !== '' && file_exists(UPLOAD_DIR . $safePartnerLogo)): ?>
+                                                <img src="<?= upload_url_for($safePartnerLogo) ?>" alt="<?= sanitize($p['name']) ?>" class="rounded" style="width: 60px; height: 40px; object-fit: contain;">
+                                            <?php endif; ?>
                                         </td>
                                         <td class="fw-bold"><?= sanitize($p['name']) ?></td>
                                         <td>
                                             <?php if (!empty($p['website_url'])): ?>
-                                                <a href="<?= sanitize($p['website_url']) ?>" target="_blank" class="btn btn-sm btn-outline-info"><i class="fas fa-external-link-alt"></i></a>
+                                                <a href="<?= htmlspecialchars((filter_var($p['website_url'], FILTER_VALIDATE_URL) && in_array(strtolower((string) parse_url($p['website_url'], PHP_URL_SCHEME)), ['http', 'https'], true)) ? $p['website_url'] : '#', ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-info"><i class="fas fa-external-link-alt"></i></a>
                                             <?php else: ?>
                                                 <span class="text-muted">-</span>
                                             <?php endif; ?>
@@ -209,7 +211,7 @@ $csrf_token = generate_csrf_token();
                                         <td><?= sanitize($p['display_order']) ?></td>
                                         <td class="text-end">
                                             <a href="<?= BASE_URL ?>admin/partners.php?action=edit&id=<?= $p['id'] ?>" class="btn btn-sm btn-outline-primary me-1"><i class="fas fa-edit"></i></a>
-                                            <a href="<?= BASE_URL ?>admin/partners.php?action=delete&id=<?= $p['id'] ?>&csrf_token=<?= $csrf_token ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Supprimer ce partenaire ?');"><i class="fas fa-trash-alt"></i></a>
+                                            <form action="<?= BASE_URL ?>admin/partners.php?action=delete&id=<?= (int)$p['id'] ?>" method="POST" class="d-inline" onsubmit="return confirm('Supprimer ce partenaire ?');"><input type="hidden" name="csrf_token" value="<?= sanitize($csrf_token) ?>"><button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash-alt"></i></button></form>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

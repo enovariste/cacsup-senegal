@@ -15,7 +15,7 @@ $userModel = new User($pdo);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
-    $password = trim($_POST['password'] ?? '');
+    $password = (string) ($_POST['password'] ?? '');
     $token = $_POST['csrf_token'] ?? '';
 
     if (!verify_csrf_token($token)) {
@@ -25,6 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $authenticated_user = $userModel->authenticate($username, $password);
         if ($authenticated_user) {
+            session_regenerate_id(true);
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
             $_SESSION['admin_logged_in'] = true;
             $_SESSION['admin_id'] = $authenticated_user['id'];
             $_SESSION['admin_username'] = $authenticated_user['username'];
@@ -32,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . BASE_URL . 'admin/index.php');
             exit;
         } else {
+            usleep(350000);
             $error_message = 'Identifiant ou mot de passe incorrect.';
         }
     }

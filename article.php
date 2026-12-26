@@ -50,24 +50,24 @@ include __DIR__ . '/includes/header.php';
                 </div>
 
                 <!-- Image mise en avant -->
-                <?php if (!empty($article['featured_image']) && file_exists(UPLOAD_DIR . $article['featured_image'])): ?>
+                <?php if (($safeImagePath = safe_upload_path($article['featured_image'] ?? '')) !== '' && file_exists(UPLOAD_DIR . $safeImagePath)): ?>
                     <div class="text-center mb-4">
-                        <img src="<?= UPLOAD_URL . sanitize($article['featured_image']) ?>" alt="<?= sanitize($article['title']) ?>" class="img-fluid rounded-3 shadow-sm" style="max-height: 450px; width: 100%; object-fit: cover;">
+                        <img src="<?= upload_url_for($safeImagePath) ?>" alt="<?= sanitize($article['title']) ?>" class="img-fluid rounded-3 shadow-sm" style="max-height: 450px; width: 100%; object-fit: cover;">
                     </div>
                 <?php endif; ?>
 
                 <!-- Contenu de l'article avec TEXTE JUSTIFIÉ -->
                 <div class="article-content justified-text" style="text-align: justify;">
-                    <?= $article['content'] ?>
+                    <?= sanitize_rich_html($article['content']) ?>
                 </div>
 
                 <!-- Vidéo uploadée -->
-                <?php if (!empty($article['video_path']) && file_exists(UPLOAD_DIR . $article['video_path'])): ?>
+                <?php if (($safeVideoPath = safe_upload_path($article['video_path'] ?? '')) !== '' && file_exists(UPLOAD_DIR . $safeVideoPath)): ?>
                     <div class="mt-5 pt-4 border-top">
                         <h4 class="fw-bold text-success mb-3"><i class="fas fa-video me-2"></i> Vidéo associée</h4>
                         <div class="ratio ratio-16x9">
                             <video controls class="rounded shadow-sm">
-                                <source src="<?= UPLOAD_URL . sanitize($article['video_path']) ?>">
+                                <source src="<?= upload_url_for($safeVideoPath) ?>">
                                 Votre navigateur ne supporte pas la lecture vidéo.
                             </video>
                         </div>

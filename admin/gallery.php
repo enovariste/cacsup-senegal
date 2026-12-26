@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $item_id = (int)($_POST['item_id'] ?? 0);
         $title = trim($_POST['title'] ?? '');
         $display_order = (int)($_POST['display_order'] ?? 1);
-        $existing_image = $_POST['existing_image'] ?? '';
+        $existing_image = safe_upload_path($_POST['existing_image'] ?? '');
 
         $image_path = $existing_image;
 
@@ -97,8 +97,9 @@ $csrf_token = generate_csrf_token();
                 <div class="card-body p-3 d-flex flex-column justify-content-between">
                     <div class="text-center mb-3">
                         <?php 
-                        $img_src = ($item && !empty($item['image_path']) && file_exists(UPLOAD_DIR . $item['image_path']))
-                            ? UPLOAD_URL . sanitize($item['image_path'])
+                        $safeGalleryImage = safe_upload_path($item['image_path'] ?? '');
+                        $img_src = ($safeGalleryImage !== '' && file_exists(UPLOAD_DIR . $safeGalleryImage))
+                            ? upload_url_for($safeGalleryImage)
                             : UPLOAD_URL . 'gallery' . $order . '.jpg';
                         ?>
                         <img src="<?= $img_src ?>" alt="Aperçu" class="img-fluid rounded border shadow-sm" style="height: 140px; width: 100%; object-fit: cover;">

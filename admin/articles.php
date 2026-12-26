@@ -26,6 +26,7 @@ $categories = $categoryModel->getAll();
 
 $action = $_GET['action'] ?? 'list';
 $article_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$isDeleteAction = $action === 'delete';
 
 $success_msg = '';
 $error_msg = '';
@@ -35,15 +36,10 @@ $csrf_token = generate_csrf_token();
 
 // --- TRAITEMENT DES ACTIONS ---
 
-// SUPPRESSION
-if ($action === 'delete' && $article_id > 0) {
-    $token = $_GET['csrf_token'] ?? '';
-    if (verify_csrf_token($token)) {
-        if ($articleModel->delete($article_id)) {
-            $success_msg = "Article supprimé avec succès.";
-        } else {
-            $error_msg = "Erreur lors de la suppression de l'article.";
-        }
+// Destructive actions require POST and a CSRF token.
+if ($action === 'delete' && $article_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $success_msg = $articleModel->delete($article_id) ? "Article supprimé avec succès." : "Erreur lors de la suppression de l'article.";
     } else {
         $error_msg = "Jeton de sécurité CSRF invalide.";
     }
@@ -51,7 +47,7 @@ if ($action === 'delete' && $article_id > 0) {
 }
 
 // ENREGISTREMENT (AJOUT / MODIFICATION)
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isDeleteAction) {
     $token = $_POST['csrf_token'] ?? '';
     
     if (!verify_csrf_token($token)) {
@@ -59,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $title = trim($_POST['title'] ?? '');
         $category_id = (int)($_POST['category_id'] ?? 0);
-        $content = $_POST['content'] ?? ''; // Contenu brut TinyMCE
+        $content = sanitize_rich_html((string) ($_POST['content'] ?? ''));
         $excerpt = trim($_POST['excerpt'] ?? '');
         $author = trim($_POST['author'] ?? 'Administration');
         $date_published = $_POST['date_published'] ?? date('Y-m-d');
@@ -73,6 +69,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (empty($title) || empty($content) || $category_id <= 0) {
             $error_msg = "Veuillez remplir les champs obligatoires (Titre, Catégorie, Contenu).";
+        } elseif (strlen($title) > 255 || strlen($excerpt) > 1000 || strlen($author) > 255 || !DateTime::createFromFormat('Y-m-d', $date_published) || DateTime::createFromFormat('Y-m-d', $date_published)->format('Y-m-d') !== $date_published) {
+            $error_msg = "Vérifiez les limites de longueur et le format de la date.";
+        } elseif ($youtube_url !== '' && (!filter_var($youtube_url, FILTER_VALIDATE_URL) || !in_array(strtolower((string) parse_url($youtube_url, PHP_URL_HOST)), ['youtube.com', 'www.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'], true))) {
+            $error_msg = "L'URL vidéo doit être une URL YouTube valide.";
         } else {
             // Téléversement de l'image mise en avant si fournie
             $featured_image = $existing_image;
@@ -192,7 +192,8 @@ $all_articles = $articleModel->getAll();
                         <?php if (!empty($current_article['featured_image'])): ?>
                             <div class="mt-2">
                                 <small class="text-muted">Image actuelle :</small><br>
-                                <img src="<?= UPLOAD_URL . sanitize($current_article['featured_image']) ?>" alt="Aperçu" style="max-height: 80px;" class="rounded border">
+                                <?php $safeCurrentImage = safe_upload_path($current_article['featured_image']); ?>
+                                <?php if ($safeCurrentImage !== '' && file_exists(UPLOAD_DIR . $safeCurrentImage)): ?><img src="<?= upload_url_for($safeCurrentImage) ?>" alt="Aperçu" style="max-height: 80px;" class="rounded border"><?php endif; ?>
                                 <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="document.querySelector('[name=existing_image]').value=''; this.parentElement.querySelector('img').remove();">Supprimer</button>
                             </div>
                         <?php endif; ?>
@@ -202,11 +203,12 @@ $all_articles = $articleModel->getAll();
                         <label class="form-label">Uploader une vidéo</label>
                         <input type="file" name="video_file" class="form-control" accept="video/*">
                         <small class="text-muted">Formats acceptés: MP4, WEBM, AVI (Max 50MB)</small>
-                        <?php if (!empty($current_article['video_path'])): ?>
+                        <?php $safeCurrentVideo = safe_upload_path($current_article['video_path'] ?? ''); ?>
+                        <?php if ($safeCurrentVideo !== '' && file_exists(UPLOAD_DIR . $safeCurrentVideo)): ?>
                             <div class="mt-2">
                                 <small class="text-muted">Vidéo actuelle :</small><br>
                                 <video controls style="max-height: 80px;" class="rounded border">
-                                    <source src="<?= UPLOAD_URL . sanitize($current_article['video_path']) ?>">
+                                    <source src="<?= upload_url_for($safeCurrentVideo) ?>">
                                 </video>
                                 <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="document.querySelector('[name=existing_video]').value=''; this.parentElement.querySelector('video').remove();">Supprimer</button>
                             </div>
@@ -269,8 +271,9 @@ $all_articles = $articleModel->getAll();
                                 <tr>
                                     <td>
                                         <?php 
-                                        $img = (!empty($art['featured_image']) && file_exists(UPLOAD_DIR . $art['featured_image']))
-                                            ? UPLOAD_URL . sanitize($art['featured_image'])
+                                        $safeArticleImage = safe_upload_path($art['featured_image'] ?? '');
+                                        $img = ($safeArticleImage !== '' && file_exists(UPLOAD_DIR . $safeArticleImage))
+                                            ? upload_url_for($safeArticleImage)
                                             : UPLOAD_URL . 'default-article.jpg';
                                         ?>
                                         <img src="<?= $img ?>" alt="" style="width: 50px; height: 40px; object-fit: cover;" class="rounded">
@@ -282,7 +285,7 @@ $all_articles = $articleModel->getAll();
                                     <td class="text-end">
                                         <a href="<?= BASE_URL ?>article/<?= sanitize($art['slug']) ?>" target="_blank" class="btn btn-sm btn-outline-info me-1" title="Voir"><i class="fas fa-eye"></i></a>
                                         <a href="<?= BASE_URL ?>admin/articles.php?action=edit&id=<?= $art['id'] ?>" class="btn btn-sm btn-outline-primary me-1" title="Modifier"><i class="fas fa-edit"></i></a>
-                                        <a href="<?= BASE_URL ?>admin/articles.php?action=delete&id=<?= $art['id'] ?>&csrf_token=<?= $csrf_token ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Confirmez-vous la suppression de cet article ?');" title="Supprimer"><i class="fas fa-trash-alt"></i></a>
+                                        <form action="<?= BASE_URL ?>admin/articles.php?action=delete&id=<?= (int)$art['id'] ?>" method="POST" class="d-inline" onsubmit="return confirm('Confirmez-vous la suppression de cet article ?');"><input type="hidden" name="csrf_token" value="<?= sanitize($csrf_token) ?>"><button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer"><i class="fas fa-trash-alt"></i></button></form>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -332,6 +335,7 @@ $all_articles = $articleModel->getAll();
         success(json.location);
       };
       formData = new FormData();
+      formData.append('csrf_token', <?= json_encode($csrf_token) ?>);
       formData.append('file', blobInfo.blob(), blobInfo.filename());
       xhr.send(formData);
     }

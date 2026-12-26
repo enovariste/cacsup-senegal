@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config.php';
+include __DIR__ . '/includes/header.php';
 
 // Créer la table events si elle n'existe pas
 $pdo->exec("CREATE TABLE IF NOT EXISTS events (
@@ -21,7 +22,6 @@ try {
     // Index may already exist, ignore error
 }
 
-include __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/../models/Event.php';
 
 $eventModel = new Event($pdo);
@@ -31,16 +31,12 @@ $error_msg = '';
 
 $action = $_GET['action'] ?? 'list';
 $event_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$isDeleteAction = $action === 'delete';
 
-// SUPPRESSION
-if ($action === 'delete' && $event_id > 0) {
-    $token = $_GET['csrf_token'] ?? '';
-    if (verify_csrf_token($token)) {
-        if ($eventModel->delete($event_id)) {
-            $success_msg = "Événement supprimé avec succès.";
-        } else {
-            $error_msg = "Erreur lors de la suppression de l'événement.";
-        }
+// Destructive actions require POST and a CSRF token.
+if ($action === 'delete' && $event_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (verify_csrf_token($_POST['csrf_token'] ?? '')) {
+        $success_msg = $eventModel->delete($event_id) ? "Événement supprimé avec succès." : "Erreur lors de la suppression de l'événement.";
     } else {
         $error_msg = "Jeton de sécurité invalide.";
     }
@@ -48,7 +44,7 @@ if ($action === 'delete' && $event_id > 0) {
 }
 
 // TRAITEMENT DU FORMULAIRE
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isDeleteAction) {
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf_token($token)) {
         $error_msg = "Jeton CSRF invalide.";
@@ -75,8 +71,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         
-        if (empty($title) || empty($event_date)) {
-            $error_msg = "Le titre et la date de l'événement sont obligatoires.";
+        $parsedEventDate = DateTime::createFromFormat('!Y-m-d', $event_date);
+        if (empty($title) || strlen($title) > 255 || strlen($description) > 5000 || strlen($location) > 255 || !$parsedEventDate || $parsedEventDate->format('Y-m-d') !== $event_date) {
+            $error_msg = "Le titre, la date ou les autres champs de l'événement sont invalides.";
         } else {
             if ($event_id > 0) {
                 if ($eventModel->update($event_id, $title, $description, $event_date, $location, $image_path)) {
@@ -150,9 +147,10 @@ $csrf_token = generate_csrf_token();
                         <label class="form-label">Image</label>
                         <input type="file" name="image" class="form-control" accept="image/*">
                         <small class="text-muted">Formats acceptés: JPG, PNG, GIF, WEBP</small>
-                        <?php if ($event_id > 0 && !empty($edit_event['image_path'])): ?>
+                        <?php $safeEventImage = safe_upload_path($edit_event['image_path'] ?? ''); ?>
+                        <?php if ($event_id > 0 && $safeEventImage !== '' && file_exists(UPLOAD_DIR . $safeEventImage)): ?>
                             <div class="mt-2">
-                                <img src="<?= UPLOAD_URL . sanitize($edit_event['image_path']) ?>" alt="Image actuelle" class="img-thumbnail" style="max-height: 100px;">
+                                <img src="<?= upload_url_for($safeEventImage) ?>" alt="Image actuelle" class="img-thumbnail" style="max-height: 100px;">
                             </div>
                         <?php endif; ?>
                     </div>
@@ -200,8 +198,9 @@ $csrf_token = generate_csrf_token();
                                 <?php foreach ($all_events as $e): ?>
                                     <tr>
                                         <td>
-                                            <?php if (!empty($e['image_path'])): ?>
-                                                <img src="<?= UPLOAD_URL . sanitize($e['image_path']) ?>" alt="<?= sanitize($e['title']) ?>" class="rounded" style="width: 60px; height: 40px; object-fit: cover;">
+                                            <?php $safeEventImage = safe_upload_path($e['image_path'] ?? ''); ?>
+                                            <?php if ($safeEventImage !== '' && file_exists(UPLOAD_DIR . $safeEventImage)): ?>
+                                                <img src="<?= upload_url_for($safeEventImage) ?>" alt="<?= sanitize($e['title']) ?>" class="rounded" style="width: 60px; height: 40px; object-fit: cover;">
                                             <?php else: ?>
                                                 <span class="text-muted">-</span>
                                             <?php endif; ?>
@@ -211,7 +210,7 @@ $csrf_token = generate_csrf_token();
                                         <td><?= sanitize($e['location'] ?: '-') ?></td>
                                         <td class="text-end">
                                             <a href="<?= BASE_URL ?>admin/events.php?action=edit&id=<?= $e['id'] ?>" class="btn btn-sm btn-outline-primary me-1"><i class="fas fa-edit"></i></a>
-                                            <a href="<?= BASE_URL ?>admin/events.php?action=delete&id=<?= $e['id'] ?>&csrf_token=<?= $csrf_token ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Supprimer cet événement ?');"><i class="fas fa-trash-alt"></i></a>
+                                            <form action="<?= BASE_URL ?>admin/events.php?action=delete&id=<?= (int)$e['id'] ?>" method="POST" class="d-inline" onsubmit="return confirm('Supprimer cet événement ?');"><input type="hidden" name="csrf_token" value="<?= sanitize($csrf_token) ?>"><button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash-alt"></i></button></form>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

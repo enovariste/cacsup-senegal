@@ -4,6 +4,15 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Block local configuration, database exports, logs, and internal maintenance code before file checks.
+    RewriteRule ^(?:\.env(?:\..*)?|\.git(?:/.*)?|\.devin(?:/.*)?|(?:config|scratch|cgi-bin|includes/migrate_visitor_counter\.php)(?:/.*)?|(?:.*\.sql(?:\.gz)?|.*\.zip|error_log|.*\.log))$ - [F,L,NC]
+
+    # CV documents contain personal data and are downloadable only through the authenticated handler.
+    RewriteRule ^uploads/cv(?:/.*)?$ - [F,L,NC]
+
+    # Never execute or serve scripts uploaded into writable storage.
+    RewriteRule ^uploads/.*\.(?:php\d*|phtml|phar|cgi|pl|asp|aspx|jsp|py|sh)(?:/.*)?$ - [F,L,NC]
+
     # Ne pas réécrire si le fichier ou le dossier existe réellement
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
@@ -19,5 +28,4 @@
 
     # Règle pour la page Séminaires et Formations
     RewriteRule ^seminaires-formations/?$ seminaires-formations.php [L,QSA]
-
 </IfModule>

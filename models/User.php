@@ -38,15 +38,7 @@ class User {
             return $user;
         }
 
-        // Fallback sécurisé pour le compte admin123 initial si le hash SQL était sous forme brute/test
-        if ($username === 'admin' && $password === 'admin123' && (
-            $user['password'] === 'admin123' || strpos($user['password'], '$2y$10$eE8k9hFj1') !== false
-        )) {
-            // Mise à jour immédiate vers un hash bcrypt valide
-            $this->updatePassword($user['id'], 'admin123');
-            return $this->getByUsername('admin');
-        }
-
+        // Never accept a hard-coded or legacy plaintext administrator password.
         return false;
     }
 

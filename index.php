@@ -9,6 +9,10 @@ require_once __DIR__ . '/models/Gallery.php';
 require_once __DIR__ . '/models/Video.php';
 require_once __DIR__ . '/models/Event.php';
 require_once __DIR__ . '/models/Testimonial.php';
+require_once __DIR__ . '/includes/visitor_counter.php';
+
+trackVisitor();
+$visitorStats = getVisitorStats();
 
 $articleModel = new Article($pdo);
 $galleryModel = new Gallery($pdo);
@@ -170,8 +174,9 @@ include __DIR__ . '/includes/header.php';
                             <div class="card-article-img-wrapper">
                                 <span class="badge-category"><?= sanitize($article['category_name']) ?></span>
                                 <?php 
-                                $img_path = (!empty($article['featured_image']) && file_exists(UPLOAD_DIR . $article['featured_image'])) 
-                                    ? UPLOAD_URL . sanitize($article['featured_image']) 
+                                $safeArticleImage = safe_upload_path($article['featured_image'] ?? '');
+                                $img_path = ($safeArticleImage !== '' && file_exists(UPLOAD_DIR . $safeArticleImage))
+                                    ? upload_url_for($safeArticleImage)
                                     : UPLOAD_URL . 'default-article.jpg';
                                 ?>
                                 <img src="<?= $img_path ?>" alt="<?= sanitize($article['title']) ?>" class="card-article-img">
@@ -248,8 +253,9 @@ include __DIR__ . '/includes/header.php';
             <?php if ($featuredArticle): ?>
                 <div class="main-featured-article">
                     <?php 
-                    $feat_img = (!empty($featuredArticle['featured_image']) && file_exists(UPLOAD_DIR . $featuredArticle['featured_image'])) 
-                        ? UPLOAD_URL . sanitize($featuredArticle['featured_image']) 
+                    $safeFeaturedImage = safe_upload_path($featuredArticle['featured_image'] ?? '');
+                    $feat_img = ($safeFeaturedImage !== '' && file_exists(UPLOAD_DIR . $safeFeaturedImage))
+                        ? upload_url_for($safeFeaturedImage)
                         : UPLOAD_URL . 'default-article.jpg';
                     ?>
                     <img src="<?= $feat_img ?>" alt="<?= sanitize($featuredArticle['title']) ?>" class="main-featured-img">
@@ -315,8 +321,9 @@ include __DIR__ . '/includes/header.php';
                     <?php foreach ($galleryImages as $img): ?>
                         <div class="gallery-item">
                             <?php
-                            $g_img = (!empty($img['image_path']) && file_exists(UPLOAD_DIR . $img['image_path']))
-                                ? UPLOAD_URL . sanitize($img['image_path'])
+                            $safeGalleryImage = safe_upload_path($img['image_path'] ?? '');
+                            $g_img = ($safeGalleryImage !== '' && file_exists(UPLOAD_DIR . $safeGalleryImage))
+                                ? upload_url_for($safeGalleryImage)
                                 : UPLOAD_URL . 'gallery1.jpg';
                             ?>
                             <img src="<?= $g_img ?>" alt="<?= sanitize($img['title']) ?>" title="<?= sanitize($img['title']) ?>" loading="lazy" onclick="openGallery('<?= $g_img ?>', '<?= sanitize($img['title']) ?>')" style="cursor: pointer;">
@@ -342,8 +349,9 @@ include __DIR__ . '/includes/header.php';
                     <div class="col-lg-4 col-md-6">
                         <div class="card border-0 shadow-sm h-100">
                             <div class="card-body text-center">
-                                <?php if (!empty($testimonial['photo_path'])): ?>
-                                    <img src="<?= UPLOAD_URL . sanitize($testimonial['photo_path']) ?>" alt="<?= sanitize($testimonial['name']) ?>" class="rounded-circle mb-3" style="width: 80px; height: 80px; object-fit: cover;">
+                                <?php $safeTestimonialPhoto = safe_upload_path($testimonial['photo_path'] ?? ''); ?>
+                            <?php if ($safeTestimonialPhoto !== '' && file_exists(UPLOAD_DIR . $safeTestimonialPhoto)): ?>
+                                    <img src="<?= upload_url_for($safeTestimonialPhoto) ?>" alt="<?= sanitize($testimonial['name']) ?>" class="rounded-circle mb-3" style="width: 80px; height: 80px; object-fit: cover;">
                                 <?php else: ?>
                                     <?php
                                     // Use specific African face images based on name
@@ -381,10 +389,11 @@ include __DIR__ . '/includes/header.php';
         <!-- Vidéo de la catégorie -->
         <?php if ($eventCategory && (!empty($eventCategory['video_path']) || !empty($eventCategory['youtube_url']))): ?>
             <div class="mb-4">
-                <?php if (!empty($eventCategory['video_path']) && file_exists(UPLOAD_DIR . $eventCategory['video_path'])): ?>
+                <?php $safeEventVideo = safe_upload_path($eventCategory['video_path'] ?? ''); ?>
+                <?php if ($safeEventVideo !== '' && file_exists(UPLOAD_DIR . $safeEventVideo)): ?>
                     <div class="ratio ratio-16x9 rounded shadow-sm overflow-hidden">
                         <video controls class="w-100">
-                            <source src="<?= UPLOAD_URL . sanitize($eventCategory['video_path']) ?>">
+                            <source src="<?= upload_url_for($safeEventVideo) ?>">
                             Votre navigateur ne supporte pas la lecture vidéo.
                         </video>
                     </div>
@@ -410,7 +419,10 @@ include __DIR__ . '/includes/header.php';
                     <div class="col-lg-4 col-md-6">
                         <div class="card border-0 shadow-sm h-100">
                             <?php if (!empty($event['featured_image'])): ?>
-                                <img src="<?= UPLOAD_URL . sanitize($event['featured_image']) ?>" alt="<?= sanitize($event['title']) ?>" class="card-img-top" style="height: 200px; object-fit: cover;">
+                                <?php $safeEventImage = safe_upload_path($event['featured_image'] ?? ''); ?>
+                            <?php if ($safeEventImage !== '' && file_exists(UPLOAD_DIR . $safeEventImage)): ?>
+                                <img src="<?= upload_url_for($safeEventImage) ?>" alt="<?= sanitize($event['title']) ?>" class="card-img-top" style="height: 200px; object-fit: cover;">
+                            <?php endif; ?>
                             <?php else: ?>
                                 <div class="card-img-top bg-success d-flex align-items-center justify-content-center" style="height: 200px;">
                                     <i class="fas fa-calendar-alt fa-3x text-white"></i>
@@ -478,7 +490,10 @@ include __DIR__ . '/includes/header.php';
                         <?php if (!empty($partner['website_url'])): ?>
                             <a href="<?= sanitize($partner['website_url']) ?>" target="_blank" rel="noopener noreferrer">
                         <?php endif; ?>
-                        <img src="<?= UPLOAD_URL . sanitize($partner['logo_path']) ?>" alt="<?= sanitize($partner['name']) ?>" title="<?= sanitize($partner['name']) ?>">
+                        <?php $safePartnerLogo = safe_upload_path($partner['logo_path'] ?? ''); ?>
+                        <?php if ($safePartnerLogo !== '' && file_exists(UPLOAD_DIR . $safePartnerLogo)): ?>
+                            <img src="<?= upload_url_for($safePartnerLogo) ?>" alt="<?= sanitize($partner['name']) ?>" title="<?= sanitize($partner['name']) ?>">
+                        <?php endif; ?>
                         <?php if (!empty($partner['website_url'])): ?>
                             </a>
                         <?php endif; ?>

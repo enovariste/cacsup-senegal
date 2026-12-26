@@ -68,7 +68,7 @@ if ($pageData['slug'] === 'contact' && $_SERVER['REQUEST_METHOD'] === 'POST' && 
         // Gestion du CV
         $cv_path = '';
         if (isset($_FILES['cv']) && $_FILES['cv']['error'] === UPLOAD_ERR_OK) {
-            $upload_result = upload_image($_FILES['cv'], 'cv');
+            $upload_result = upload_document($_FILES['cv'], 'cv');
             if ($upload_result['success']) {
                 $cv_path = $upload_result['filename'];
             }
@@ -134,27 +134,28 @@ include __DIR__ . '/includes/header.php';
                 </h1>
 
                 <!-- Image mise en avant -->
-                <?php if (!empty($pageData['featured_image']) && file_exists(UPLOAD_DIR . $pageData['featured_image'])): ?>
+                <?php if (($safePageImage = safe_upload_path($pageData['featured_image'] ?? '')) !== '' && file_exists(UPLOAD_DIR . $safePageImage)): ?>
                     <div class="mb-4">
-                        <img src="<?= UPLOAD_URL . sanitize($pageData['featured_image']) ?>" alt="<?= sanitize($pageData['title']) ?>" class="img-fluid rounded shadow-sm">
+                        <img src="<?= upload_url_for($safePageImage) ?>" alt="<?= sanitize($pageData['title']) ?>" class="img-fluid rounded shadow-sm">
                     </div>
                 <?php endif; ?>
 
                 <!-- Contenu de la page avec TEXTE IMPÉRATIVEMENT JUSTIFIÉ -->
                 <div class="page-content justified-text" style="text-align: justify;">
-                    <?= $pageData['content'] ?>
+                    <?= sanitize_rich_html($pageData['content']) ?>
                 </div>
 
                 <!-- Média de fin -->
                 <?php if (!empty($pageData['end_media_type']) && !empty($pageData['end_media_url'])): ?>
                     <div class="mt-5 pt-4 border-top">
                         <?php if ($pageData['end_media_type'] === 'photo'): ?>
-                            <?php if (file_exists(UPLOAD_DIR . $pageData['end_media_url'])): ?>
-                                <img src="<?= UPLOAD_URL . sanitize($pageData['end_media_url']) ?>" alt="Image de fin" class="img-fluid rounded shadow-sm">
+                            <?php $safeEndImage = safe_upload_path($pageData['end_media_url']); ?>
+                            <?php if ($safeEndImage !== '' && file_exists(UPLOAD_DIR . $safeEndImage)): ?>
+                                <img src="<?= upload_url_for($safeEndImage) ?>" alt="Image de fin" class="img-fluid rounded shadow-sm">
                             <?php endif; ?>
-                        <?php elseif ($pageData['end_media_type'] === 'video'): ?>
+                        <?php elseif ($pageData['end_media_type'] === 'video' && filter_var($pageData['end_media_url'], FILTER_VALIDATE_URL) && in_array(strtolower((string) parse_url($pageData['end_media_url'], PHP_URL_SCHEME)), ['https'], true)): ?>
                             <video controls class="img-fluid rounded shadow-sm" style="max-width: 100%;">
-                                <source src="<?= sanitize($pageData['end_media_url']) ?>" type="video/mp4">
+                                <source src="<?= htmlspecialchars($pageData['end_media_url'], ENT_QUOTES, 'UTF-8') ?>" type="video/mp4">
                                 Votre navigateur ne supporte pas la lecture vidéo.
                             </video>
                         <?php elseif ($pageData['end_media_type'] === 'youtube'): ?>

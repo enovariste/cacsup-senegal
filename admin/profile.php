@@ -8,7 +8,11 @@ include __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/../models/User.php';
 
 $userModel = new User($pdo);
-$admin_id = $_SESSION['admin_id'] ?? 1;
+$admin_id = (int) ($_SESSION['admin_id'] ?? 0);
+if ($admin_id <= 0) {
+    http_response_code(403);
+    exit('Accès refusé.');
+}
 $admin_data = $userModel->getByUsername($_SESSION['admin_username'] ?? 'admin');
 
 $success_msg = '';
@@ -25,27 +29,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $new_password = $_POST['new_password'] ?? '';
         $confirm_password = $_POST['confirm_password'] ?? '';
 
-        if (empty($username) || empty($email)) {
-            $error_msg = "Le nom d'utilisateur et l'email sont obligatoires.";
+        if (empty($username) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $error_msg = "Le nom d'utilisateur et une adresse email valide sont obligatoires.";
+        } elseif (!preg_match('/^[A-Za-z0-9_.-]{3,64}$/', $username)) {
+            $error_msg = "Le nom d'utilisateur doit contenir 3 à 64 caractères valides.";
+        } elseif (empty($current_password) || !password_verify($current_password, $admin_data['password'] ?? '')) {
+            $error_msg = "Le mot de passe actuel est obligatoire et doit être correct.";
+        } elseif (!empty($new_password) && strlen($new_password) < 12) {
+            $error_msg = "Le nouveau mot de passe doit comporter au moins 12 caractères.";
+        } elseif (!empty($new_password) && $new_password !== $confirm_password) {
+            $error_msg = "Le mot de passe de confirmation ne correspond pas.";
         } else {
-            // Mise à jour du profil de base
             $userModel->updateProfile($admin_id, $username, $email);
             $_SESSION['admin_username'] = $username;
-            $success_msg = "Profil mis à jour.";
-
-            // Si modification du mot de passe demandée
             if (!empty($new_password)) {
-                if (strlen($new_password) < 6) {
-                    $error_msg = "Le nouveau mot de passe doit comporter au moins 6 caractères.";
-                } elseif ($new_password !== $confirm_password) {
-                    $error_msg = "Le mot de passe de confirmation ne correspond pas.";
-                } else {
-                    if ($userModel->updatePassword($admin_id, $new_password)) {
-                        $success_msg = "Profil et mot de passe mis à jour avec succès !";
-                    } else {
-                        $error_msg = "Erreur lors du changement de mot de passe.";
-                    }
-                }
+                $userModel->updatePassword($admin_id, $new_password);
+                session_regenerate_id(true);
+                $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                $success_msg = "Profil et mot de passe mis à jour.";
+            } else {
+                $success_msg = "Profil mis à jour.";
             }
         }
     }
@@ -82,17 +85,22 @@ $csrf_token = generate_csrf_token();
                 <input type="email" name="email" class="form-control" value="<?= sanitize($admin_data['email'] ?? 'contact@cacsup-senegal.org') ?>" required>
             </div>
 
+            <div class="mb-4">
+                <label class="form-label">Mot de passe actuel *</label>
+                <input type="password" name="current_password" class="form-control" autocomplete="current-password" required>
+            </div>
+
             <hr class="my-4">
-            <h6 class="fw-bold text-success mb-3"><i class="fas fa-lock me-2"></i> Changer le Mot de Passe (Laissez vide si inchangé)</h6>
+            <h6 class="fw-bold text-success mb-3"><i class="fas fa-lock me-2"></i> Changer le Mot de Passe (facultatif)</h6>
 
             <div class="mb-3">
                 <label class="form-label">Nouveau mot de passe</label>
-                <input type="password" name="new_password" class="form-control" placeholder="••••••••">
+                <input type="password" name="new_password" class="form-control" autocomplete="new-password" minlength="12">
             </div>
 
             <div class="mb-4">
                 <label class="form-label">Confirmer le nouveau mot de passe</label>
-                <input type="password" name="confirm_password" class="form-control" placeholder="••••••••">
+                <input type="password" name="confirm_password" class="form-control" autocomplete="new-password" minlength="12">
             </div>
 
             <div class="text-end">
