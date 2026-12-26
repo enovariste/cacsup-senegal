@@ -2,7 +2,9 @@
 # URLs propres et sécurité
 
 <IfModule mod_rewrite.c>
+    Options -MultiViews
     RewriteEngine On
+    RewriteBase /
 
     # Block local configuration, database exports, logs, and internal maintenance code before file checks.
     RewriteRule ^(?:\.env(?:\..*)?|\.git(?:/.*)?|\.devin(?:/.*)?|(?:config|scratch|cgi-bin|includes/migrate_visitor_counter\.php)(?:/.*)?|(?:.*\.sql(?:\.gz)?|.*\.zip|error_log|.*\.log))$ - [F,L,NC]
