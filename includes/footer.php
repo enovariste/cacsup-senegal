@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/visitor_counter.php'; ?>
 </div><!-- /.main-wrapper -->
 
     <!-- Footer Statique -->
