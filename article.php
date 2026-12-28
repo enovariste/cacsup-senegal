@@ -24,7 +24,24 @@ $page_title = $article['title'];
 $meta_description = mb_strimwidth(strip_tags($article['excerpt'] ?: $article['content']), 0, 150, '...');
 
 include __DIR__ . '/includes/header.php';
+
+$article_url = rtrim(BASE_URL, '/') . '/article/' . rawurlencode($article['slug']);
+$article_jsonld = [
+    '@context' => 'https://schema.org',
+    '@type' => 'Article',
+    'headline' => $article['title'],
+    'description' => mb_strimwidth(strip_tags($article['excerpt'] ?: $article['content']), 0, 300, '...'),
+    'url' => $article_url,
+    'datePublished' => !empty($article['date_published']) ? date('c', strtotime($article['date_published'])) : null,
+    'dateModified' => !empty($article['date_published']) ? date('c', strtotime($article['date_published'])) : null,
+    'inLanguage' => 'fr-SN',
+    'author' => ['@type' => 'Organization', 'name' => $site_settings['site_name'], 'url' => rtrim(BASE_URL, '/') . '/'],
+    'publisher' => ['@id' => rtrim(BASE_URL, '/') . '/#organization'],
+    'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $article_url],
+];
+$article_jsonld = array_filter($article_jsonld, function ($v) { return $v !== null && $v !== ''; });
 ?>
+<script type="application/ld+json"><?= json_encode($article_jsonld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
 
 <div class="container my-5">
     <div class="row justify-content-center">
@@ -64,7 +81,7 @@ include __DIR__ . '/includes/header.php';
                 <!-- Vidéo uploadée -->
                 <?php if (($safeVideoPath = safe_upload_path($article['video_path'] ?? '')) !== '' && file_exists(UPLOAD_DIR . $safeVideoPath)): ?>
                     <div class="mt-5 pt-4 border-top">
-                        <h4 class="fw-bold text-success mb-3"><i class="fas fa-video me-2"></i> Vidéo associée</h4>
+                        <h3 class="fw-bold text-success mb-3"><i class="fas fa-video me-2"></i> Vidéo associée</h3>
                         <div class="ratio ratio-16x9">
                             <video controls class="rounded shadow-sm">
                                 <source src="<?= upload_url_for($safeVideoPath) ?>">
@@ -84,7 +101,7 @@ include __DIR__ . '/includes/header.php';
                     ?>
                     <?php if ($youtube_id): ?>
                         <div class="mt-5 pt-4 border-top">
-                            <h4 class="fw-bold text-success mb-3"><i class="fab fa-youtube me-2"></i> Vidéo YouTube</h4>
+                            <h3 class="fw-bold text-success mb-3"><i class="fab fa-youtube me-2"></i> Vidéo YouTube</h3>
                             <div class="ratio ratio-16x9">
                                 <iframe src="https://www.youtube.com/embed/<?= $youtube_id ?>" title="YouTube video" allowfullscreen></iframe>
                             </div>

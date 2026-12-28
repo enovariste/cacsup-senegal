@@ -21,9 +21,9 @@ include __DIR__ . '/includes/header.php';
 
 <div class="container my-5">
     <div class="mb-4">
-        <h2 class="fw-bold text-success border-bottom pb-3">
+        <h1 class="fw-bold text-success border-bottom pb-3">
             <i class="fas fa-search me-2"></i> Résultats de recherche
-        </h2>
+        </h1>
         <p class="text-muted">
             Recherche effectuée pour : <strong>"<?= sanitize($query) ?>"</strong> (<?= count($searchResults) ?> résultat(s) trouvé(s))
         </p>
@@ -58,9 +58,9 @@ include __DIR__ . '/includes/header.php';
                             <div class="card-article-date">
                                 <i class="far fa-calendar-alt"></i> <?= date('d/m/Y', strtotime($article['date_published'])) ?>
                             </div>
-                            <h4 class="card-article-title">
+                            <h3 class="card-article-title">
                                 <a href="<?= BASE_URL ?>article/<?= sanitize($article['slug']) ?>"><?= sanitize($article['title']) ?></a>
-                            </h4>
+                            </h3>
                             <div class="card-article-excerpt justified-text" style="text-align: justify;">
                                 <?= sanitize(mb_strimwidth(strip_tags($article['excerpt'] ?: $article['content']), 0, 110, '...')) ?>
                             </div>

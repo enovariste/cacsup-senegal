@@ -1,0 +1,6 @@
+User-agent: *
+Allow-action: read
+Disallow-action: write
+# This site is read-only for agents: no forms, no admin area, no mutations.
+# Rate guidance: 60 requests/minute. See /terms-of-use.md and /.well-known/ard.json.
+# Contact: mailto:contact@cacsup-senegal.org

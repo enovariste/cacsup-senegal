@@ -5,10 +5,33 @@
     }
   },
   "routes": [
-    { "src": "/article/([^/]+)", "dest": "/article.php?slug=$1" },
-    { "src": "/page/([^/]+)", "dest": "/page.php?slug=$1" },
-    { "src": "/admin", "dest": "/admin/index.php" },
-    { "src": "/admin/", "dest": "/admin/index.php" },
-    { "src": "/", "dest": "/index.php" }
+    {
+      "src": "/article/([^/]+)",
+      "dest": "/article.php?slug=$1"
+    },
+    {
+      "src": "/page/([^/]+)",
+      "dest": "/page.php?slug=$1"
+    },
+    {
+      "src": "/admin",
+      "dest": "/admin/index.php"
+    },
+    {
+      "src": "/admin/",
+      "dest": "/admin/index.php"
+    },
+    {
+      "src": "/sitemap.xml",
+      "dest": "/sitemap.php"
+    },
+    {
+      "src": "/feed.xml",
+      "dest": "/feed.php"
+    },
+    {
+      "src": "/",
+      "dest": "/index.php"
+    }
   ]
 }

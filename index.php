@@ -130,7 +130,7 @@ include __DIR__ . '/includes/header.php';
 <!-- Hero / Banner avec Grande Image Full-Width et Champ de Recherche -->
 <div class="hero-banner">
     <div class="container">
-        <h2 class="hero-title"><?= sanitize($site_settings['site_name']) ?></h2>
+        <h1 class="hero-title"><?= sanitize($site_settings['site_name']) ?></h1>
         <p class="hero-sub"><?= sanitize($site_settings['site_slogan']) ?></p>
         
         <div class="hero-search-box">
@@ -164,7 +164,7 @@ include __DIR__ . '/includes/header.php';
     
     <!-- Grille d'Articles : 4 sur desktop, 2 sur tablette, 1 sur mobile -->
     <div class="mb-5">
-        <h3 class="section-title"><i class="fas fa-newspaper me-2"></i> Nos Dernières Actualités</h3>
+        <h2 class="section-title"><i class="fas fa-newspaper me-2"></i> Nos Dernières Actualités</h2>
         
         <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
             <?php if (!empty($gridArticles)): ?>
@@ -185,9 +185,9 @@ include __DIR__ . '/includes/header.php';
                                 <div class="card-article-date">
                                     <i class="far fa-calendar-alt"></i> <?= date('d/m/Y', strtotime($article['date_published'])) ?>
                                 </div>
-                                <h4 class="card-article-title">
+                                <h3 class="card-article-title">
                                     <a href="<?= BASE_URL ?>article/<?= sanitize($article['slug']) ?>"><?= sanitize($article['title']) ?></a>
-                                </h4>
+                                </h3>
                                 <div class="card-article-excerpt">
                                     <?= sanitize(mb_strimwidth(strip_tags($article['excerpt'] ?: $article['content']), 0, 110, '...')) ?>
                                 </div>
@@ -208,7 +208,7 @@ include __DIR__ . '/includes/header.php';
 
     <!-- Section Vidéos de la Médiathèque -->
     <div class="mb-5">
-        <h3 class="section-title"><i class="fas fa-video me-2"></i> Nos Vidéos</h3>
+        <h2 class="section-title"><i class="fas fa-video me-2"></i> Nos Vidéos</h2>
         <div class="row g-4">
             <?php if (!empty($homeVideos)): ?>
                 <?php foreach ($homeVideos as $video): ?>
@@ -249,7 +249,7 @@ include __DIR__ . '/includes/header.php';
     <div class="row g-4 mt-4">
         <!-- Colonne Gauche (2/3) : Article à la Une -->
         <div class="col-lg-8">
-            <h3 class="section-title"><i class="fas fa-star me-2"></i> À la Une</h3>
+            <h2 class="section-title"><i class="fas fa-star me-2"></i> À la Une</h2>
             <?php if ($featuredArticle): ?>
                 <div class="main-featured-article">
                     <?php 
@@ -266,11 +266,11 @@ include __DIR__ . '/includes/header.php';
                         <span><i class="far fa-user me-1"></i> <?= sanitize($featuredArticle['author']) ?></span>
                     </div>
 
-                    <h2 class="fw-bold my-3">
+                    <h3 class="fw-bold my-3">
                         <a href="<?= BASE_URL ?>article/<?= sanitize($featuredArticle['slug']) ?>" class="text-dark text-decoration-none">
                             <?= sanitize($featuredArticle['title']) ?>
                         </a>
-                    </h2>
+                    </h3>
 
                     <!-- Contenu avec texte justifié -->
                     <div class="article-content justified-text mb-3" style="text-align: justify;">
@@ -288,7 +288,7 @@ include __DIR__ . '/includes/header.php';
 
         <!-- Colonne Droite (1/3) : Vidéo de Présentation YouTube -->
         <div class="col-lg-4">
-            <h3 class="section-title"><i class="fas fa-play-circle me-2"></i> Vidéo de Présentation</h3>
+            <h2 class="section-title"><i class="fas fa-play-circle me-2"></i> Vidéo de Présentation</h2>
             <div class="video-wrapper">
                 <?php
                 // Priorité 1 : vidéo configurée dans les réglages admin
@@ -315,7 +315,7 @@ include __DIR__ . '/includes/header.php';
             </div>
 
             <!-- Galerie Photos (en dessous) -->
-            <h3 class="section-title mt-4"><i class="fas fa-images me-2"></i> Galerie Photos</h3>
+            <h2 class="section-title mt-4"><i class="fas fa-images me-2"></i> Galerie Photos</h2>
             <div class="gallery-grid">
                 <?php if (!empty($galleryImages)): ?>
                     <?php foreach ($galleryImages as $img): ?>
@@ -342,7 +342,7 @@ include __DIR__ . '/includes/header.php';
 
     <!-- Section Témoignages -->
     <div class="mb-5">
-        <h3 class="section-title"><i class="fas fa-quote-left me-2"></i> Ce qu'ils disent de nous</h3>
+        <h2 class="section-title"><i class="fas fa-quote-left me-2"></i> Ce qu'ils disent de nous</h2>
         <div class="row g-4">
             <?php if (!empty($homeTestimonials)): ?>
                 <?php foreach ($homeTestimonials as $testimonial): ?>
@@ -384,7 +384,7 @@ include __DIR__ . '/includes/header.php';
 
     <!-- Section Événements -->
     <div class="mb-5">
-        <h3 class="section-title"><i class="fas fa-calendar-alt me-2"></i> Événements à Venir</h3>
+        <h2 class="section-title"><i class="fas fa-calendar-alt me-2"></i> Événements à Venir</h2>
         
         <!-- Vidéo de la catégorie -->
         <?php if ($eventCategory && (!empty($eventCategory['video_path']) || !empty($eventCategory['youtube_url']))): ?>

@@ -1,0 +1,28 @@
+# CACSUP Sénégal
+
+> Le Centre Africain de Complémentarité Scolaire, Universitaire et de Promotion (CACSUP Sénégal) est une organisation non gouvernementale based à Dakar, Sénégal, dédiée à l'éducation, à la formation, au développement durable et à l'épanouissement de la jeunesse.
+
+Site officiel : https://cacsup-senegal.org
+Contact : contact@cacsup-senegal.org — (+221) 77 144 94 75
+Adresse : ICAGI Amadou Mahtar MBOW, Nord Foire, Dakar, Sénégal
+
+## Pages
+
+- [Accueil](https://cacsup-senegal.org/): Présentation de l'organisation, dernières actualités, vidéos, galerie photos, témoignages et événements à venir.
+- [Mot du Président](https://cacsup-senegal.org/page/mot-du-president): Message du président de CACSUP Sénégal.
+- [Mot du Président d'honneur](https://cacsup-senegal.org/page/mot-du-president-d-honneur): Message du président d'honneur.
+- [Nos activités](https://cacsup-senegal.org/page/nos-activites): Présentation des programmes et actions de l'organisation.
+- [Qui sommes-nous](https://cacsup-senegal.org/page/qui-sommes-nous): Histoire, mission et valeurs de CACSUP Sénégal.
+- [Séminaires & Formations](https://cacsup-senegal.org/seminaires-formations): Modes de formation (en ligne, présentielle, mixte), domaines de formation et actualités.
+- [Médiathèque](https://cacsup-senegal.org/mediatheque.php): Vidéos YouTube des actions de CACSUP Sénégal.
+- [Contact](https://cacsup-senegal.org/page/contact): Coordonnées et formulaire de contact.
+
+## Machine-readable resources
+
+- [sitemap.xml](https://cacsup-senegal.org/sitemap.xml): Sitemap XML de toutes les pages publiques.
+- [llms-full.txt](https://cacsup-senegal.org/llms-full.txt): Version complète de cette documentation.
+- [index.md](https://cacsup-senegal.org/index.md): Version Markdown de la page d'accueil.
+- [auth.md](https://cacsup-senegal.org/auth.md): Politique d'accès (site public sans authentification).
+- [terms-of-use.md](https://cacsup-senegal.org/terms-of-use.md): Conditions d'utilisation pour agents automatiques.
+- [feed.xml](https://cacsup-senegal.org/feed.xml): Flux RSS des derniers articles.
+- [ARD catalog](https://cacsup-senegal.org/.well-known/ard.json): Catalogue des interfaces lisibles par machine.

@@ -177,7 +177,7 @@ include __DIR__ . '/includes/header.php';
                 <!-- Formulaire de contact si la page est "contact" -->
                 <?php if ($pageData['slug'] === 'contact'): ?>
                     <hr class="my-5">
-                    <h3 class="fw-bold text-success mb-3"><i class="fas fa-paper-plane me-2"></i> Envoyez-nous un message</h3>
+                    <h2 class="fw-bold text-success mb-3"><i class="fas fa-paper-plane me-2"></i> Envoyez-nous un message</h2>
                     <form action="#" method="POST" onsubmit="alert('Merci pour votre message ! Notre équipe vous répondra dans les plus brefs délais.'); return false;">
                         <div class="row g-3">
                             <div class="col-md-6">
@@ -204,7 +204,7 @@ include __DIR__ . '/includes/header.php';
 
                     <!-- Formulaire de demande de recommandation de stage -->
                     <hr class="my-5">
-                    <h3 class="fw-bold text-primary mb-3"><i class="fas fa-graduation-cap me-2"></i> Demande de Recommandation de Stage</h3>
+                    <h2 class="fw-bold text-primary mb-3"><i class="fas fa-graduation-cap me-2"></i> Demande de Recommandation de Stage</h2>
                     <p class="text-muted mb-4">Remplissez ce formulaire pour obtenir une lettre de recommandation de stage auprès de CACSUP Sénégal.</p>
                     
                     <?php if (!empty($recommendation_success)): ?>

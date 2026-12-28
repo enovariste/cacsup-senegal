@@ -52,14 +52,14 @@ include __DIR__ . '/includes/header.php';
 <!-- Hero Banner -->
 <div class="hero-banner">
     <div class="container">
-        <h2 class="hero-title">Médiathèque</h2>
+        <h1 class="hero-title">Médiathèque</h1>
         <p class="hero-sub">Découvrez toutes nos vidéos YouTube sur les actions de CACSUP Sénégal</p>
     </div>
 </div>
 
 <div class="container my-5">
     <div class="mb-4">
-        <h3 class="section-title"><i class="fas fa-video me-2"></i> Nos Vidéos</h3>
+        <h2 class="section-title"><i class="fas fa-video me-2"></i> Nos Vidéos</h2>
         <p class="text-muted">Retrouvez l'ensemble de nos productions vidéo sur nos activités et engagements.</p>
     </div>
 

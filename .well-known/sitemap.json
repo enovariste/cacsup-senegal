@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "name": "cacsup-senegal.org",
+  "description": "Site vitrine de CACSUP Sénégal — lecture seule, pas d'API publique.",
+  "urls": [
+    { "loc": "https://cacsup-senegal.org/", "changefreq": "weekly", "priority": "1.0" },
+    { "loc": "https://cacsup-senegal.org/page/mot-du-president", "changefreq": "monthly", "priority": "0.6" },
+    { "loc": "https://cacsup-senegal.org/page/mot-du-president-d-honneur", "changefreq": "monthly", "priority": "0.6" },
+    { "loc": "https://cacsup-senegal.org/page/nos-activites", "changefreq": "monthly", "priority": "0.7" },
+    { "loc": "https://cacsup-senegal.org/page/qui-sommes-nous", "changefreq": "monthly", "priority": "0.7" },
+    { "loc": "https://cacsup-senegal.org/seminaires-formations", "changefreq": "weekly", "priority": "0.7" },
+    { "loc": "https://cacsup-senegal.org/mediatheque.php", "changefreq": "weekly", "priority": "0.6" },
+    { "loc": "https://cacsup-senegal.org/page/contact", "changefreq": "monthly", "priority": "0.5" },
+    { "loc": "https://cacsup-senegal.org/feed.xml", "changefreq": "daily", "priority": "0.4" },
+    { "loc": "https://cacsup-senegal.org/llms.txt", "changefreq": "weekly", "priority": "0.4" }
+  ],
+  "note": "Les articles dynamiques (article/<slug>) sont listés dans /sitemap.xml généré dynamiquement."
+}

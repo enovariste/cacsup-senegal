@@ -1,0 +1,73 @@
+# CACSUP Sénégal — Documentation complète pour LLM
+
+> Le Centre Africain de Complémentarité Scolaire, Universitaire et de Promotion (CACSUP Sénégal) est une organisation non gouvernementaire basée à Dakar, Sénégal, dédiée à l'éducation, à la formation, au développement durable et à l'épanouissement de la jeunesse.
+
+- Site officiel : https://cacsup-senegal.org
+- Email : contact@cacsup-senegal.org
+- Téléphone : (+221) 77 144 94 75
+- Adresse : ICAGI Amadou Mahtar MBOW, Nord Foire, Dakar, Sénégal
+- Langue du site : français
+- Accès : public, lecture seule, sans authentification (voir /auth.md)
+
+---
+
+# Page d'accueil
+
+La page d'accueil (https://cacsup-senegal.org/) présente :
+
+- **Nos Dernières Actualités** : grille des 4 derniers articles publiés, classés par date.
+- **Nos Vidéos** : les 3 dernières vidéos YouTube des actions de l'organisation.
+- **À la Une** : l'article le plus récent mis en avant avec extrait du contenu.
+- **Vidéo de Présentation** : vidéo YouTube de présentation de CACSUP Sénégal.
+- **Galerie Photos** : 4 images des activités de l'organisation.
+- **Témoignages** : avis de directeurs d'école, présidentes d'associations et chefs de village partenaires.
+- **Événements à Venir** : articles de la catégorie « Évènement à venir ».
+- **FLASH INFO** : bandeau défilant des annonces (bourses d'études 2026-2027, campagne de reboisement, forum citoyen).
+
+Une recherche plein texte sur les articles est disponible : https://cacsup-senegal.org/search.php?q=<terme>
+
+---
+
+# Structure du site
+
+## Pages fixes
+
+- **Accueil** : https://cacsup-senegal.org/
+- **Mot du Président** : https://cacsup-senegal.org/page/mot-du-president
+- **Mot du Président d'honneur** : https://cacsup-senegal.org/page/mot-du-president-d-honneur
+- **Nos activités** : https://cacsup-senegal.org/page/nos-activites
+- **Qui sommes-nous** : https://cacsup-senegal.org/page/qui-sommes-nous
+- **Contact** : https://cacsup-senegal.org/page/contact (formulaire de contact et demande de recommandation de stage)
+
+## Pages dynamiques
+
+- **Articles** : https://cacsup-senegal.org/article/<slug> — publications datées avec catégorie, auteur, image, contenu et vidéos associées.
+- **Catégories** : https://cacsup-senegal.org/categorie/<slug> — listes d'articles par thème.
+- **Médiathèque** : https://cacsup-senegal.org/mediatheque.php — toutes les vidéos YouTube.
+- **Séminaires & Formations** : https://cacsup-senegal.org/seminaires-formations — modes de formation (en ligne, présentielle, mixte), domaines de formation, vidéos et actualités formation.
+- **Recherche** : https://cacsup-senegal.org/search.php?q=<terme>
+
+---
+
+# Contenus et actions connus
+
+D'après les annonces publiques du site :
+
+- **Bourses d'études** : programme de dons de bourses en faveur des étudiants et apprenants défavorisés (campagne 2026-2027 annoncée).
+- **Actions écologiques** : campagnes nationales de reboisement et plantations.
+- **Forums citoyens** : ateliers sur le développement durable, inscriptions gratuites.
+- **Formation** : séminaires et formations en ligne, en présentiel et en mode mixte.
+- **Recommandations de stage** : demandes via le formulaire de la page Contact.
+
+---
+
+# Flux machine-readable
+
+- Sitemap XML : https://cacsup-senegal.org/sitemap.xml
+- Flux RSS des articles : https://cacsup-senegal.org/feed.xml
+- Index LLM : https://cacsup-senegal.org/llms.txt
+- Version Markdown de l'accueil : https://cacsup-senegal.org/index.md
+- Catalogue ARD : https://cacsup-senegal.org/.well-known/ard.json
+- Conditions d'utilisation agents : https://cacsup-senegal.org/terms-of-use.md
+- Authentification : https://cacsup-senegal.org/auth.md (accès libre, lecture seule)
+- Sécurité (security.txt) : https://cacsup-senegal.org/.well-known/security.txt

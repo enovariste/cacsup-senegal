@@ -1,0 +1,26 @@
+# robots.txt — CACSUP Sénégal
+# https://www.rfc-editor.org/rfc/rfc9309
+
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /uploads/cv/
+
+# Allow AI Answer Engines and search/citation bots explicitly
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Google-Extended
+Allow: /
+
+# Disallow mass training scrapers
+User-agent: CCBot
+User-agent: ByteSpider
+User-agent: Amazonbot
+Disallow: /
+
+Sitemap: https://cacsup-senegal.org/sitemap.xml

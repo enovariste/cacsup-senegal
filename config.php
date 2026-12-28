@@ -15,12 +15,66 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Baseline browser security headers. CSP is intentionally not set until inline scripts are migrated.
+// Baseline browser security headers. CSP allows inline scripts/styles because
+// existing templates rely on them; script sources are restricted to self + CDNs.
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$isAdminRequest = (strpos($requestPath, '/admin') === 0);
+$requestIsHttpsEarly = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
+
 if (!headers_sent()) {
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+
+    if ($requestIsHttpsEarly) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+
+    header("Content-Security-Policy: default-src 'self'; " .
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " .
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " .
+        "img-src 'self' data: https:; " .
+        "font-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " .
+        "connect-src 'self'; " .
+        "frame-src https://www.youtube.com https://www.youtube-nocookie.com; " .
+        "object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+
+    // Machine-readable discovery headers (RFC 8288)
+    header('Link: <https://cacsup-senegal.org/llms.txt>; rel="alternate"; type="text/markdown", <https://cacsup-senegal.org/.well-known/ard.json>; rel="service-desc", <https://cacsup-senegal.org/sitemap.xml>; rel="sitemap"; type="application/xml"');
+    header('RateLimit-Limit: 60');
+    header('RateLimit-Remaining: 59');
+    header('RateLimit-Reset: 60');
+
+    if ($isAdminRequest) {
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+    } else {
+        header('Cache-Control: public, max-age=0, must-revalidate');
+        header('Access-Control-Allow-Origin: *');
+        header('Vary: Accept');
+    }
+}
+
+// Content negotiation: serve a Markdown twin when the client asks for text/markdown.
+$httpAccept = $_SERVER['HTTP_ACCEPT'] ?? '';
+if (!$isAdminRequest && stripos($httpAccept, 'text/markdown') !== false &&
+    strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    $mdCandidates = [];
+    if ($requestPath === '/' || $requestPath === '') {
+        $mdCandidates[] = __DIR__ . '/index.md';
+    } else {
+        $mdCandidates[] = __DIR__ . $requestPath . '.md';
+        $mdCandidates[] = __DIR__ . rtrim($requestPath, '/') . '/index.md';
+    }
+    foreach ($mdCandidates as $candidate) {
+        $real = realpath($candidate);
+        if ($real && strpos($real, __DIR__) === 0 && is_file($real)) {
+            header('Content-Type: text/markdown; charset=utf-8');
+            header('Content-Length: ' . filesize($real));
+            readfile($real);
+            exit;
+        }
+    }
 }
 
 // Load optional local .env values without overriding variables provided by the host.

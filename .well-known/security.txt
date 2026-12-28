@@ -1,0 +1,6 @@
+Contact: mailto:contact@cacsup-senegal.org
+Expires: 2027-12-28T00:00:00.000Z
+Preferred-Languages: fr, en
+Canonical: https://cacsup-senegal.org/.well-known/security.txt
+Policy: https://cacsup-senegal.org/terms-of-use.md
+Acknowledgments: https://cacsup-senegal.org/.well-known/security.txt

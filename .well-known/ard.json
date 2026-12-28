@@ -1,0 +1,30 @@
+{
+  "version": "0.91",
+  "name": "cacsup-senegal.org",
+  "description": "Site vitrine de CACSUP Sénégal (Centre Africain de Complémentarité Scolaire, Universitaire et de Promotion), ONG dakaroise dédiée à l'éducation, la formation et au développement durable. Site public en lecture seule, sans API transactionnelle.",
+  "url": "https://cacsup-senegal.org",
+  "llmstxt": "https://cacsup-senegal.org/llms.txt",
+  "sitemap": "https://cacsup-senegal.org/sitemap.xml",
+  "feed": "https://cacsup-senegal.org/feed.xml",
+  "authentication": {
+    "type": "none",
+    "description": "Contenu public en lecture seule. L'espace /admin/ est réservé aux administrateurs et interdit aux agents.",
+    "doc": "https://cacsup-senegal.org/auth.md"
+  },
+  "capabilities": [
+    {
+      "id": "content-negotiation",
+      "type": "markdown",
+      "description": "Les pages publiques répondent en text/markdown quand le client envoie Accept: text/markdown.",
+      "endpoint": "https://cacsup-senegal.org/index.md"
+    },
+    {
+      "id": "rss-feed",
+      "type": "rss",
+      "description": "Flux RSS des derniers articles.",
+      "endpoint": "https://cacsup-senegal.org/feed.xml"
+    }
+  ],
+  "contact": "contact@cacsup-senegal.org",
+  "rateLimit": "60 requests/minute (voir en-têtes RateLimit-*)"
+}

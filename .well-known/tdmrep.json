@@ -1,0 +1,19 @@
+{
+  "@context": "https://www.w3.org/ns/tdmrep",
+  "tdm:rep": {
+    "policy": "https://cacsup-senegal.org/terms-of-use.md",
+    "policyVersion": "1.0"
+  },
+  "copyright": {
+    "owner": "CACSUP Sénégal",
+    "jurisdiction": "SN",
+    "rights": "Tous droits réservés."
+  },
+  "permissions": {
+    "training": "allowed-for-search-and-indexing-only",
+    "inference": "allowed",
+    "commercialReuse": "requires-written-authorization"
+  },
+  "contact": "contact@cacsup-senegal.org",
+  "note": "Le contenu public du site peut être indexé et cité par les moteurs de recherche et moteurs de réponse IA avec attribution. Toute réutilisation commerciale du texte intégral nécessite une autorisation écrite. Voir /terms-of-use.md."
+}

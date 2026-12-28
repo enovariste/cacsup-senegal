@@ -1,0 +1,45 @@
+{
+  "specVersion": "1.0",
+  "name": "cacsup-senegal.org AI catalog",
+  "description": "Catalogue des ressources lisibles par machine exposées par le site vitrine de CACSUP Sénégal. Lecture seule, sans authentification.",
+  "resources": [
+    {
+      "id": "llms-txt",
+      "name": "LLM site index",
+      "type": "text/markdown",
+      "url": "https://cacsup-senegal.org/llms.txt"
+    },
+    {
+      "id": "llms-full",
+      "name": "LLM full documentation",
+      "type": "text/markdown",
+      "url": "https://cacsup-senegal.org/llms-full.txt"
+    },
+    {
+      "id": "homepage-markdown",
+      "name": "Homepage (Markdown)",
+      "type": "text/markdown",
+      "url": "https://cacsup-senegal.org/index.md"
+    },
+    {
+      "id": "rss-feed",
+      "name": "Latest articles RSS feed",
+      "type": "application/rss+xml",
+      "url": "https://cacsup-senegal.org/feed.xml"
+    },
+    {
+      "id": "xml-sitemap",
+      "name": "XML sitemap",
+      "type": "application/xml",
+      "url": "https://cacsup-senegal.org/sitemap.xml"
+    },
+    {
+      "id": "ard-catalog",
+      "name": "Agent Readiness Directory catalog",
+      "type": "application/json",
+      "url": "https://cacsup-senegal.org/.well-known/ard.json"
+    }
+  ],
+  "authentication": "none (public read-only content)",
+  "contact": "contact@cacsup-senegal.org"
+}
